@@ -13,6 +13,7 @@ import {
 import {
   autoMapColumns,
   CANONICAL_FIELDS,
+  getMissingRequiredFields,
   parseCsvPreview,
   PRESET_OPTIONS,
 } from "./csvMapper";
@@ -496,7 +497,7 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
 
   const missingRequired = useMemo(() => {
     if (!preview) return [];
-    return CANONICAL_FIELDS.filter((f) => f.required && !columnMapping[f.key]).map((f) => f.label);
+    return getMissingRequiredFields(columnMapping);
   }, [preview, columnMapping]);
 
   const readyToImport = Boolean(preview && preview.totalRows > 0 && missingRequired.length === 0);
@@ -775,7 +776,7 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
                           {row[columnMapping.sku] || "(auto)"}
                         </td>
                         <td className="px-3 py-1.5">
-                          {row[columnMapping.product_name] || "—"}
+                          {row[columnMapping.product_name] || row[columnMapping.sku] || "—"}
                         </td>
                         <td className="px-3 py-1.5 tabular-nums">
                           {row[columnMapping.price] || "—"}

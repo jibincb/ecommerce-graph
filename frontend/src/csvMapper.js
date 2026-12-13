@@ -2,13 +2,23 @@ export const CANONICAL_FIELDS = [
   { key: "order_id", label: "Order ID", required: true },
   { key: "customer_id", label: "Customer ID / Email", required: true },
   { key: "order_date", label: "Order date", required: true },
-  { key: "product_name", label: "Product name", required: true },
+  { key: "sku", label: "SKU / Product ID", required: false },
+  { key: "product_name", label: "Product name", required: false },
   { key: "price", label: "Unit price", required: true },
   { key: "qty", label: "Quantity", required: true },
-  { key: "sku", label: "SKU (auto if blank)", required: false },
   { key: "category", label: "Category (optional)", required: false },
   { key: "unit_cost", label: "Unit cost (optional)", required: false },
 ];
+
+export function getMissingRequiredFields(mapping) {
+  const missing = CANONICAL_FIELDS.filter((f) => f.required && !mapping[f.key]).map(
+    (f) => f.label
+  );
+  if (!mapping.sku && !mapping.product_name) {
+    missing.push("SKU / Product ID or Product name");
+  }
+  return missing;
+}
 
 export const PRESET_OPTIONS = [
   { id: "auto", label: "Auto-detect" },
@@ -25,7 +35,17 @@ const ALIASES = {
     sku: ["sku", "lineitem sku", "variant sku", "product sku", "stockcode", "stock code", "product id"],
     product_name: ["product_name", "product name", "lineitem name", "description", "item name", "title", "product"],
     category: ["category", "product category", "product type", "type", "vendor", "department"],
-    price: ["price", "lineitem price", "unitprice", "unit price", "item price", "amount"],
+    price: [
+      "price",
+      "product price",
+      "discounted price",
+      "lineitem price",
+      "unitprice",
+      "unit price",
+      "item price",
+      "sale price",
+      "amount",
+    ],
     unit_cost: ["unit_cost", "unit cost", "cost", "cogs"],
     qty: ["qty", "quantity", "lineitem quantity", "units", "count"],
   },
