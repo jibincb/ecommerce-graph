@@ -1,1 +1,30 @@
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-page: #f4f6f5;
+  --color-ink: #17211d;
+  --color-muted: #5b6963;
+  --color-line: #dde4e0;
+  --color-pine: #1f5c45;
+  --color-pine-dark: #174634;
+  --color-mint: #e7f1ec;
+  --color-gold: #855309;
+  --color-gold-soft: #fcf0d9;
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-pine);
+  outline-offset: 2px;
+}
