@@ -10,10 +10,8 @@ from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
 from graph_pipeline import (
-    build_graph_payload,
-    compute_local_graph_analytics,
+    ingest_store_orders,
     parse_orders_csv_text,
-    write_store_graph_to_neo4j,
 )
 
 load_dotenv()
@@ -129,7 +127,6 @@ def load_csv_to_auradb(filepath: str = "sample_orders.csv", store_id: str = "def
         csv_text = f.read()
 
     rows = parse_orders_csv_text(csv_text)
-    payload = compute_local_graph_analytics(build_graph_payload(rows, store_id=store_id))
 
     driver = GraphDatabase.driver(
         os.environ["NEO4J_URI"],
@@ -137,7 +134,8 @@ def load_csv_to_auradb(filepath: str = "sample_orders.csv", store_id: str = "def
     )
 
     with driver:
-        stats = write_store_graph_to_neo4j(driver, payload)
+        res = ingest_store_orders(driver, rows, store_id=store_id, mode="replace")
+        stats = res["stats"]
 
     print(
         f"Loaded store '{store_id}': {stats['products']} products, {stats['customers']} customers, "

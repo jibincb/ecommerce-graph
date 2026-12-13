@@ -900,8 +900,100 @@ def compute_local_graph_analytics(
     return payload
 
 
-def write_store_graph_to_neo4j(driver: Any, payload: dict[str, Any]) -> dict[str, int]:
-    """Persist a store's graph (products, customers, edges, and analytics) into Neo4j."""
+def merge_order_rows(
+    existing_rows: list[dict[str, Any]],
+    new_rows: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Merge existing and newly uploaded order line items, deduplicating by (order_id, sku)."""
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in existing_rows:
+        merged[(row["order_id"], row["sku"].upper())] = row
+
+    added = 0
+    updated = 0
+    for row in new_rows:
+        key = (row["order_id"], row["sku"].upper())
+        if key in merged:
+            updated += 1
+        else:
+            added += 1
+        merged[key] = row
+
+    return list(merged.values()), {
+        "existing_rows": len(existing_rows),
+        "new_rows": len(new_rows),
+        "added_rows": added,
+        "updated_rows": updated,
+        "total_rows": len(merged),
+    }
+
+
+def load_store_order_lines(driver: Any, store_id: str) -> list[dict[str, Any]]:
+    """Fetch persisted OrderLine items for a store from Neo4j."""
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (o:OrderLine)
+        WHERE o.store_id = $store_id OR (o.store_id IS NULL AND $store_id = 'default')
+        RETURN
+            o.order_id AS order_id,
+            o.customer_id AS customer_id,
+            o.order_date AS order_date,
+            o.sku AS sku,
+            o.product_name AS product_name,
+            o.category AS category,
+            o.price AS price,
+            o.cost AS cost,
+            coalesce(o.cost_estimated, true) AS cost_estimated,
+            o.qty AS qty
+        """,
+        store_id=store_id,
+    )
+    return [r.data() for r in records]
+
+
+def ingest_store_orders(
+    driver: Any,
+    new_rows: list[dict[str, Any]],
+    store_id: str = "default",
+    mode: str = "replace",
+) -> dict[str, Any]:
+    """Ingest order rows in 'replace' or 'append' mode and recompute store graph analytics."""
+    existing_rows: list[dict[str, Any]] = []
+    if mode == "append":
+        existing_rows = load_store_order_lines(driver, store_id)
+        if not existing_rows:
+            existing_products, _, _ = driver.execute_query(
+                """
+                MATCH (p:Product)
+                WHERE p.store_id = $store_id OR (p.store_id IS NULL AND $store_id = 'default')
+                RETURN count(p) AS cnt
+                """,
+                store_id=store_id,
+            )
+            if existing_products and existing_products[0]["cnt"] > 0:
+                raise ValueError(
+                    f"Store '{store_id}' has legacy graph nodes without an order ledger. "
+                    "Run one 'Replace' import first, then subsequent uploads can use 'Append / Merge'."
+                )
+
+    merged_rows, merge_stats = merge_order_rows(existing_rows, new_rows)
+    graph_payload = compute_local_graph_analytics(
+        build_graph_payload(merged_rows, store_id=store_id)
+    )
+    graph_stats = write_store_graph_to_neo4j(driver, graph_payload, order_rows=merged_rows)
+    return {
+        "mode": mode,
+        "merge": merge_stats,
+        "stats": graph_stats,
+    }
+
+
+def write_store_graph_to_neo4j(
+    driver: Any,
+    payload: dict[str, Any],
+    order_rows: list[dict[str, Any]] | None = None,
+) -> dict[str, int]:
+    """Persist a store's graph (products, customers, edges, order ledger, and analytics) into Neo4j."""
     store_id = payload["store_id"]
 
     driver.execute_query("DROP CONSTRAINT product_sku IF EXISTS")
@@ -912,16 +1004,47 @@ def write_store_graph_to_neo4j(driver: Any, payload: dict[str, Any]) -> dict[str
     driver.execute_query(
         "CREATE CONSTRAINT customer_key IF NOT EXISTS FOR (c:Customer) REQUIRE c.key IS UNIQUE"
     )
+    driver.execute_query(
+        "CREATE CONSTRAINT order_line_key IF NOT EXISTS FOR (o:OrderLine) REQUIRE o.key IS UNIQUE"
+    )
 
     driver.execute_query(
         """
         MATCH (n)
-        WHERE (n:Product OR n:Customer)
+        WHERE (n:Product OR n:Customer OR n:OrderLine)
           AND (n.store_id = $store_id OR (n.store_id IS NULL AND $store_id = 'default'))
         DETACH DELETE n
         """,
         store_id=store_id,
     )
+
+    if order_rows:
+        ledger_rows = [
+            {
+                "key": f"{store_id}:{r['order_id']}:{r['sku'].upper()}",
+                "store_id": store_id,
+                **r,
+            }
+            for r in order_rows
+        ]
+        driver.execute_query(
+            """
+            UNWIND $rows AS row
+            MERGE (o:OrderLine {key: row.key})
+            SET o.store_id = row.store_id,
+                o.order_id = row.order_id,
+                o.customer_id = row.customer_id,
+                o.order_date = row.order_date,
+                o.sku = row.sku,
+                o.product_name = row.product_name,
+                o.category = row.category,
+                o.price = row.price,
+                o.cost = row.cost,
+                o.cost_estimated = row.cost_estimated,
+                o.qty = row.qty
+            """,
+            rows=ledger_rows,
+        )
 
     product_rows = list(payload["products"].values())
     driver.execute_query(

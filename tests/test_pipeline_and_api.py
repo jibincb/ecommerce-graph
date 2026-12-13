@@ -257,6 +257,60 @@ class TestApiEndpoints(unittest.TestCase):
         )
         res2 = asyncio.run(main.ingest_orders_csv(req_json, store_id="default"))
         self.assertEqual(res2["store_id"], "brand-y")
+        self.assertEqual(res2["mode"], "replace")
+
+    def test_append_mode_merges_orders_deduplicates_and_connects_cross_upload_journeys(self):
+        existing_ledger = [
+            {
+                "order_id": "ORD-1",
+                "customer_id": "C-1",
+                "order_date": "2026-01-01",
+                "sku": "CLN-01",
+                "product_name": "Vitamin C Gel Cleanser",
+                "category": "Skincare",
+                "price": 18.0,
+                "cost": 5.4,
+                "cost_estimated": False,
+                "qty": 1,
+            }
+        ]
+        # Second upload adds ORD-2 for C-1 plus overlaps ORD-1 (should deduplicate cleanly)
+        month_two_csv = (
+            "order_id,customer_id,order_date,sku,product_name,category,price,qty\n"
+            "ORD-1,C-1,2026-01-01,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,1\n"
+            "ORD-2,C-1,2026-01-25,SRM-02,Niacinamide 10% Serum,Skincare,34.0,1\n"
+        )
+
+        def fake_exec(query, **kwargs):
+            if "MATCH (o:OrderLine)" in query:
+                return ([FakeRecord(r) for r in existing_ledger], None, None)
+            return ([], None, None)
+
+        self.mock_driver.execute_query.side_effect = fake_exec
+        req_append = FakeRequest(
+            json.dumps({"csv_text": month_two_csv, "store_id": "default", "mode": "append"}).encode("utf-8"),
+            "application/json",
+        )
+        res = asyncio.run(main.ingest_orders_csv(req_append, store_id="default"))
+        self.assertEqual(res["mode"], "append")
+        self.assertEqual(res["merge"]["added_rows"], 1)
+        self.assertEqual(res["merge"]["updated_rows"], 1)
+        self.assertEqual(res["merge"]["total_rows"], 2)
+        self.assertEqual(res["stats"]["products"], 2)
+        self.assertEqual(res["stats"]["repeat_transitions"], 1)
+
+        # Legacy store without OrderLine ledger should raise clear 400 error on append
+        def legacy_exec(query, **kwargs):
+            if "MATCH (o:OrderLine)" in query:
+                return ([], None, None)
+            if "MATCH (p:Product)" in query:
+                return ([FakeRecord({"cnt": 5})], None, None)
+            return ([], None, None)
+
+        self.mock_driver.execute_query.side_effect = legacy_exec
+        with self.assertRaises(HTTPException) as ctx:
+            asyncio.run(main.ingest_orders_csv(req_append, store_id="default"))
+        self.assertEqual(ctx.exception.status_code, 400)
 
     def test_attribution_summary_computes_ctr_and_conversion_rate(self):
         self.mock_driver.execute_query.return_value = (

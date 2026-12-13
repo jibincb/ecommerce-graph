@@ -439,6 +439,7 @@ function Empty({ children }) {
 
 function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
   const [targetStore, setTargetStore] = useState(storeId || "default");
+  const [importMode, setImportMode] = useState("replace");
   const [preset, setPreset] = useState("auto");
   const [fileName, setFileName] = useState("");
   const [csvText, setCsvText] = useState("");
@@ -527,6 +528,7 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
         body: JSON.stringify({
           csv_text: csvText,
           store_id: store,
+          mode: importMode,
           column_mapping: columnMapping,
         }),
       });
@@ -534,9 +536,14 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
       if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
       saveStoreMapping(store, columnMapping);
       const skippedNote = data.skipped_rows ? ` (${data.skipped_rows} cancelled/blank rows skipped)` : "";
+      const mergeInfo = data.merge || {};
+      const actionNote =
+        data.mode === "append"
+          ? `Merged ${mergeInfo.added_rows ?? data.rows_ingested} new & ${mergeInfo.updated_rows ?? 0} updated order lines (${mergeInfo.total_rows ?? data.rows_ingested} total in "${data.store_id}")`
+          : `Replaced "${data.store_id}" with ${data.rows_ingested} order rows`;
       setStatus({
         type: "ok",
-        text: `Imported ${data.rows_ingested} order rows into "${data.store_id}"${skippedNote}: ${data.stats.products} products, ${data.stats.customers} customers, ${data.stats.repeat_transitions} repeat journeys.`,
+        text: `${actionNote}${skippedNote}: ${data.stats.products} products, ${data.stats.customers} customers, ${data.stats.repeat_transitions} repeat journeys.`,
       });
       onStoreIngested(data.store_id);
     } catch (err) {
@@ -607,6 +614,42 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
           >
             {pasteOpen ? "Hide text box" : "Or paste CSV text"}
           </button>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Import mode"
+          className="grid gap-2.5 sm:grid-cols-2"
+        >
+          {[
+            [
+              "replace",
+              "Replace store data",
+              "Clears existing orders in this store and rebuilds the graph from this file.",
+            ],
+            [
+              "append",
+              "Append / merge new orders",
+              "Keeps prior orders, deduplicates by Order ID + SKU, and recalculates cross-order scores.",
+            ],
+          ].map(([modeVal, title, desc]) => {
+            const active = importMode === modeVal;
+            return (
+              <button
+                key={modeVal}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setImportMode(modeVal)}
+                className={`rounded-xl border p-3 text-left ${
+                  active ? "border-pine bg-mint/60" : "border-line bg-page hover:border-pine/50"
+                }`}
+              >
+                <span className="block text-sm font-semibold text-ink">{title}</span>
+                <span className="mt-0.5 block text-xs text-muted">{desc}</span>
+              </button>
+            );
+          })}
         </div>
 
         <label
@@ -756,7 +799,11 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
             className="inline-flex items-center gap-2 rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-50"
           >
             {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
-            {busy ? "Building graph..." : "Import into graph"}
+            {busy
+              ? "Building graph..."
+              : importMode === "append"
+                ? "Merge & update graph"
+                : "Replace & build graph"}
           </button>
         </div>
 
