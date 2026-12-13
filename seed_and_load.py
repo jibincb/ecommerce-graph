@@ -55,7 +55,20 @@ def generate_sample_csv(filepath: str = "sample_orders.csv") -> None:
     for cust_num in range(1, 181):
         customer_id = f"CUST-{cust_num:04d}"
         seq = random.choice(PERSONA_SEQUENCES)
-        num_orders = random.choices([1, 2, 3, 4], weights=[25, 35, 25, 15])[0]
+        channel = random.choices(
+            ["Meta Ads", "Organic Search", "TikTok Ads", "Influencer", "Email"],
+            weights=[35, 25, 20, 12, 8],
+        )[0]
+        # TikTok & high-discount buyers churn more often; Organic & Meta gateway buyers repeat more
+        if channel == "TikTok Ads":
+            num_orders = random.choices([1, 2, 3], weights=[55, 35, 10])[0]
+            base_discount = random.choice([15, 20, 25])
+        elif channel in {"Organic Search", "Email"}:
+            num_orders = random.choices([1, 2, 3, 4], weights=[15, 30, 35, 20])[0]
+            base_discount = random.choice([0, 0, 10])
+        else:
+            num_orders = random.choices([1, 2, 3, 4], weights=[25, 35, 25, 15])[0]
+            base_discount = random.choice([0, 10, 15])
         current_day = start_day + timedelta(days=random.randint(0, 120))
 
         # Order 1 heavily favors the persona's gateway SKU
@@ -87,6 +100,9 @@ def generate_sample_csv(filepath: str = "sample_orders.csv") -> None:
 
             for sku in chosen_skus:
                 _, name, category, price, unit_cost = product_map[sku]
+                is_ret = 1 if (sku == "EYE-05" and random.random() < 0.22) or random.random() < 0.02 else 0
+                rating = random.choice([2, 3]) if is_ret else random.choices([4, 5], weights=[30, 70])[0]
+                inv_qty = 0 if sku == "MSK-04" else random.randint(18, 120)
                 rows.append(
                     {
                         "order_id": order_id,
@@ -98,6 +114,11 @@ def generate_sample_csv(filepath: str = "sample_orders.csv") -> None:
                         "price": price,
                         "unit_cost": unit_cost,
                         "qty": random.choices([1, 2], weights=[85, 15])[0],
+                        "traffic_source": channel,
+                        "discount_percent": base_discount if order_idx == 0 else 0,
+                        "rating": rating,
+                        "is_returned": is_ret,
+                        "inventory_qty": inv_qty,
                     }
                 )
             current_day += timedelta(days=random.randint(18, 45))
@@ -115,6 +136,11 @@ def generate_sample_csv(filepath: str = "sample_orders.csv") -> None:
                 "price",
                 "unit_cost",
                 "qty",
+                "traffic_source",
+                "discount_percent",
+                "rating",
+                "is_returned",
+                "inventory_qty",
             ],
         )
         writer.writeheader()
