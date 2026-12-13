@@ -59,6 +59,34 @@ class TestGraphPipeline(unittest.TestCase):
         self.assertTrue(rows[0]["cost_estimated"])
         self.assertEqual(rows[0]["cost"], 7.0)
 
+    def test_shopify_and_kaggle_and_xlsx_ingestion(self):
+        import base64
+        from pathlib import Path
+
+        # 1. Generated Shopify .xlsx roundtrip
+        xlsx_bytes = Path("sample_shopify_orders.xlsx").read_bytes()
+        excel_res = main.parse_excel_upload(
+            main.ExcelParseBody(file_base64=base64.b64encode(xlsx_bytes).decode("ascii"))
+        )
+        rows, stats = gp.parse_orders_csv_text(excel_res["csv_text"], return_stats=True)
+        self.assertEqual(stats["skipped_rows"], 2)
+        self.assertEqual(len(rows), 257)
+        self.assertIn(rows[0]["sku"], {"SHP-01", "CLN-01", "LIP-01"})
+        self.assertGreater(rows[0]["price"], 0.0)
+
+        # 2. Kaggle UCI Online Retail style columns with $ / date formats
+        kaggle_csv = (
+            "InvoiceNo,StockCode,Description,Quantity,InvoiceDate,UnitPrice,CustomerID,Country\n"
+            "536365,85123A,WHITE HANGING HEART T-LIGHT HOLDER,6,12/1/2025 8:26,$2.55,17850,United Kingdom\n"
+            "C536366,85123A,WHITE HANGING HEART T-LIGHT HOLDER,-1,12/1/2025 8:30,$2.55,17850,United Kingdom\n"
+        )
+        k_rows, k_stats = gp.parse_orders_csv_text(kaggle_csv, return_stats=True)
+        self.assertEqual(len(k_rows), 1)
+        self.assertEqual(k_stats["skipped_rows"], 1)
+        self.assertEqual(k_rows[0]["order_date"], "2025-12-01")
+        self.assertEqual(k_rows[0]["price"], 2.55)
+        self.assertEqual(k_rows[0]["customer_id"], "17850")
+
     def test_build_graph_payload_and_local_analytics(self):
         rows = gp.parse_orders_csv_text(SAMPLE_CSV)
         payload = gp.build_graph_payload(
