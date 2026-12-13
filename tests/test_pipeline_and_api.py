@@ -87,6 +87,23 @@ class TestGraphPipeline(unittest.TestCase):
         self.assertEqual(k_rows[0]["price"], 2.55)
         self.assertEqual(k_rows[0]["customer_id"], "17850")
 
+        # 3. Kaggle Shopify ML & EDA schema (no product_name, uses product_id/product_price/is_returned/profit)
+        kaggle_shopify_csv = (
+            "order_id,order_date,customer_id,product_id,product_category,product_price,"
+            "discount_percent,quantity,customer_country,traffic_source,payment_method,"
+            "shipping_cost,rating,is_returned,discounted_price,revenue,profit\n"
+            "O-101,2025-02-01,C-900,PROD-11,Skincare,40.0,10,2,US,Ads,Card,5.0,5,0,36.0,80.0,30.0\n"
+            "O-102,2025-02-15,C-900,PROD-22,Haircare,25.0,0,1,US,Organic,Card,0.0,4,1,25.0,25.0,10.0\n"
+        )
+        ks_rows, ks_stats = gp.parse_orders_csv_text(kaggle_shopify_csv, return_stats=True)
+        self.assertEqual(len(ks_rows), 1)
+        self.assertEqual(ks_stats["skipped_rows"], 1)
+        self.assertEqual(ks_rows[0]["sku"], "PROD-11")
+        self.assertEqual(ks_rows[0]["product_name"], "Skincare (PROD-11)")
+        self.assertEqual(ks_rows[0]["price"], 40.0)
+        self.assertFalse(ks_rows[0]["cost_estimated"])
+        self.assertEqual(ks_rows[0]["cost"], 25.0)
+
     def test_build_graph_payload_and_local_analytics(self):
         rows = gp.parse_orders_csv_text(SAMPLE_CSV)
         payload = gp.build_graph_payload(

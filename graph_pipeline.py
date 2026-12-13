@@ -85,11 +85,17 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "price": (
         "price",
+        "product_price",
+        "product price",
+        "discounted_price",
+        "discounted price",
         "lineitem price",
         "lineitem_price",
         "unitprice",
         "unit_price",
         "item_price",
+        "sale_price",
+        "selling_price",
         "amount",
     ),
     "unit_cost": (
@@ -98,6 +104,11 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "cost",
         "cogs",
         "cost_per_item",
+    ),
+    "profit": (
+        "profit",
+        "net_profit",
+        "margin_amount",
     ),
     "qty": (
         "qty",
@@ -117,6 +128,11 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "cancelled at",
         "cancelled_at",
         "canceled_at",
+    ),
+    "is_returned": (
+        "is_returned",
+        "returned",
+        "return_flag",
     ),
 }
 
@@ -249,8 +265,10 @@ def parse_orders_csv_text(
     fieldnames = [f for f in reader.fieldnames if f is not None]
     mapping = infer_column_mapping(fieldnames, column_mapping)
 
-    required = {"order_id", "customer_id", "order_date", "product_name", "price", "qty"}
+    required = {"order_id", "customer_id", "order_date", "price", "qty"}
     missing = required - set(mapping.keys())
+    if "product_name" not in mapping and "sku" not in mapping:
+        missing.add("sku or product_name")
     if missing:
         raise ValueError(
             f"Could not match required columns ({', '.join(sorted(missing))}). "
@@ -266,7 +284,8 @@ def parse_orders_csv_text(
 
         status = get_val("status").lower()
         cancelled_at = get_val("cancelled_at")
-        if cancelled_at or status in {"refunded", "voided", "cancelled", "canceled"}:
+        is_returned = get_val("is_returned").lower() in {"1", "true", "yes", "y"}
+        if cancelled_at or is_returned or status in {"refunded", "voided", "cancelled", "canceled"}:
             skipped_rows += 1
             continue
 
@@ -289,13 +308,14 @@ def parse_orders_csv_text(
         if not customer_id:
             customer_id = f"GUEST-{order_id}"
 
+        category = get_val("category") or "General"
         product_name = get_val("product_name")
         sku = get_val("sku").upper() or (_slug_sku(product_name) if product_name else "")
         if not sku:
             skipped_rows += 1
             continue
         if not product_name:
-            product_name = sku
+            product_name = f"{category} ({sku})" if category != "General" else sku
 
         try:
             qty = _safe_int(get_val("qty"), 1)
@@ -309,9 +329,17 @@ def parse_orders_csv_text(
             continue
 
         raw_cost = get_val("unit_cost")
-        cost_estimated = raw_cost == ""
-        cost = round(price * DEFAULT_COST_RATIO, 2) if cost_estimated else _parse_money(raw_cost, 0.0)
-        category = get_val("category") or "General"
+        raw_profit = get_val("profit")
+        if raw_cost != "":
+            cost_estimated = False
+            cost = _parse_money(raw_cost, 0.0)
+        elif raw_profit != "":
+            cost_estimated = False
+            profit_val = _parse_money(raw_profit, 0.0)
+            cost = max(0.0, round(price - (profit_val / qty), 2))
+        else:
+            cost_estimated = True
+            cost = round(price * DEFAULT_COST_RATIO, 2)
 
         rows.append(
             {
