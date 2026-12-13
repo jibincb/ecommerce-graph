@@ -19,11 +19,9 @@ from neo4j import GraphDatabase
 from pydantic import BaseModel, Field
 
 from graph_pipeline import (
-    build_graph_payload,
-    compute_local_graph_analytics,
+    ingest_store_orders,
     parse_orders_csv_text,
     parse_xlsx_bytes_to_csv_text,
-    write_store_graph_to_neo4j,
 )
 
 load_dotenv()
@@ -84,6 +82,7 @@ class CartRecommendRequest(BaseModel):
 class CsvIngestBody(BaseModel):
     csv_text: str = Field(min_length=1)
     store_id: str = "default"
+    mode: Literal["replace", "append"] = "replace"
     column_mapping: dict[str, str] | None = None
 
 
@@ -651,16 +650,19 @@ def parse_excel_upload(body: ExcelParseBody):
 async def ingest_orders_csv(
     request: Request,
     store_id: str = Depends(resolve_store_id),
+    mode: Literal["replace", "append"] = Query(default="replace"),
 ):
-    """Ingest order line-item CSV (raw text/csv or JSON {csv_text, store_id, column_mapping})."""
+    """Ingest order line-item CSV in replace or append mode and refresh store analytics."""
     content_type = (request.headers.get("content-type") or "").lower()
     column_mapping: dict[str, str] | None = None
+    ingest_mode = mode
     if "application/json" in content_type:
         payload_json = await request.json()
         body = CsvIngestBody(**payload_json)
         csv_text = body.csv_text
         target_store = body.store_id.strip() or store_id
         column_mapping = body.column_mapping
+        ingest_mode = body.mode
     else:
         raw_bytes = await request.body()
         csv_text = raw_bytes.decode("utf-8")
@@ -672,20 +674,24 @@ async def ingest_orders_csv(
             column_mapping=column_mapping,
             return_stats=True,
         )
+        ingest_result = ingest_store_orders(
+            driver,
+            rows,
+            store_id=target_store,
+            mode=ingest_mode,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    graph_payload = compute_local_graph_analytics(
-        build_graph_payload(rows, store_id=target_store)
-    )
-    stats = write_store_graph_to_neo4j(driver, graph_payload)
     return {
         "status": "ok",
         "store_id": target_store,
+        "mode": ingest_result["mode"],
         "rows_ingested": len(rows),
         "skipped_rows": parse_stats["skipped_rows"],
         "applied_mapping": parse_stats["applied_mapping"],
-        "stats": stats,
+        "merge": ingest_result["merge"],
+        "stats": ingest_result["stats"],
     }
 
 
