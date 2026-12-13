@@ -122,6 +122,8 @@ def recommend_for_sku(sku: str):
     query = """
     MATCH (p:Product {sku: $sku})
     OPTIONAL MATCH (p)-[s:SIMILAR_BUNDLE]->(sim:Product)
+    WITH p, s, sim
+    ORDER BY s.score DESC
     WITH p, collect({sku: sim.sku, name: sim.name, similarity: round(s.score, 3)}) AS similar_bundles
     OPTIONAL MATCH (nxt:Product)-[f:FOLLOWED_FROM]->(p)
     WITH p, similar_bundles, nxt, f
