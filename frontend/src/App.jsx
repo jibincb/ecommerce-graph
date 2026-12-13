@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  CheckCircle2,
   Download,
+  FileSpreadsheet,
   Loader2,
   RefreshCw,
   ShoppingCart,
@@ -9,16 +11,11 @@ import {
   Upload,
 } from "lucide-react";
 import {
-  DEMO_ATTRIBUTION,
-  DEMO_BUNDLES,
-  DEMO_CUSTOMER_SEGMENTS,
-  DEMO_GATEWAY_SKUS,
-  DEMO_KITS,
-  DEMO_PERSONAS,
-  DEMO_REPLENISHMENT,
-  demoCartRecommendations,
-  demoRecommendation,
-} from "./demoData";
+  autoMapColumns,
+  CANONICAL_FIELDS,
+  parseCsvPreview,
+  PRESET_OPTIONS,
+} from "./csvMapper";
 
 const ENV_API_URL = (import.meta.env.VITE_API_URL || "")
   .trim()
@@ -29,7 +26,7 @@ const TABS = [
   { id: "bundles", label: "Bundle ideas" },
   { id: "replenishment", label: "Replenishment" },
   { id: "groups", label: "Customer groups" },
-  { id: "operations", label: "Data & exports" },
+  { id: "operations", label: "Import & exports" },
 ];
 
 const SORT_OPTIONS = [
@@ -39,41 +36,55 @@ const SORT_OPTIONS = [
   { id: "margin", label: "Unit margin" },
 ];
 
-const DEMO = {
-  skus: DEMO_GATEWAY_SKUS,
-  bundles: DEMO_BUNDLES,
-  kits: DEMO_KITS,
-  personas: DEMO_PERSONAS,
-  replenishment: DEMO_REPLENISHMENT,
-  segments: DEMO_CUSTOMER_SEGMENTS,
-  attribution: DEMO_ATTRIBUTION,
-  stores: [{ store_id: "default", products: 14, customers: 180 }],
-};
+const CSV_TEMPLATE = [
+  "order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty",
+  "ORD-1001,CUST-001,2026-01-10,CLN-01,Vitamin C Gel Cleanser,Skincare,18.00,5.40,1",
+  "ORD-1002,CUST-001,2026-02-04,SRM-02,Niacinamide 10% Serum,Skincare,34.00,9.80,1",
+  "ORD-1003,CUST-002,2026-01-15,SHP-01,Rosemary Scalp Shampoo,Haircare,22.00,6.60,1",
+].join("\n");
 
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
 const percent = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
 const cleanUrl = (url) => url.trim().replace(/\/+$/, "");
 
-function downloadCsvFile(filename, headers, rows) {
-  const escape = (v) => {
-    const str = v == null ? "" : String(v);
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-  };
-  const lines = [
-    headers.join(","),
-    ...rows.map((r) => headers.map((h) => escape(r[h])).join(",")),
-  ];
-  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function loadSavedMapping(storeId) {
+  try {
+    const raw = localStorage.getItem(`csv_mapping:${storeId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoreMapping(storeId, mapping) {
+  try {
+    localStorage.setItem(`csv_mapping:${storeId}`, JSON.stringify(mapping));
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
+}
+
+function downloadTemplateCsv() {
+  const blob = new Blob([CSV_TEMPLATE], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = "orders-template.csv";
   link.click();
   URL.revokeObjectURL(url);
 }
 
 export default function App() {
-  const [isLive, setIsLive] = useState(Boolean(ENV_API_URL));
   const [urlInput, setUrlInput] = useState(ENV_API_URL || "http://127.0.0.1:8000");
   const [apiUrl, setApiUrl] = useState(cleanUrl(urlInput));
   const [apiKey, setApiKey] = useState("");
@@ -82,47 +93,27 @@ export default function App() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [liveData, setLiveData] = useState(null);
-  const [demoAttribution, setDemoAttribution] = useState(DEMO_ATTRIBUTION);
   const [result, setResult] = useState({ key: null, error: "" });
   const [slowKey, setSlowKey] = useState(null);
 
   const requestKey = `${apiUrl}|${storeId}|${sortBy}|${reloadKey}`;
   const settled = result.key === requestKey;
-  const loading = isLive && Boolean(apiUrl) && !settled;
+  const loading = Boolean(apiUrl) && !settled;
   const wakingUp = loading && slowKey === requestKey;
-  const error = !isLive
-    ? ""
-    : !apiUrl
-      ? "Enter your API address, then select Connect."
-      : settled
-        ? result.error
-        : "";
+  const error = !apiUrl
+    ? "Enter your API address, then select Connect."
+    : settled
+      ? result.error
+      : "";
 
   const [tab, setTab] = useState("products");
   const [pickedSku, setPickedSku] = useState(null);
 
-  const sortedDemoSkus = useMemo(() => {
-    const copy = [...DEMO.skus];
-    if (sortBy === "first_order") {
-      copy.sort((a, b) => b.first_order_repeat_rate - a.first_order_repeat_rate);
-    } else if (sortBy === "ltv") {
-      copy.sort((a, b) => b.downstream_margin - a.downstream_margin);
-    } else if (sortBy === "margin") {
-      copy.sort((a, b) => b.margin - a.margin);
-    } else {
-      copy.sort((a, b) => b.gateway_score - a.gateway_score);
-    }
-    return copy;
-  }, [sortBy]);
-
-  const data = isLive
-    ? liveData
-    : { ...DEMO, skus: sortedDemoSkus, attribution: demoAttribution };
-  const skus = data?.skus ?? [];
+  const skus = liveData?.skus ?? [];
   const selected = skus.find((p) => p.sku === pickedSku) || skus[0];
 
   useEffect(() => {
-    if (!isLive || !apiUrl) return;
+    if (!apiUrl) return;
 
     const key = `${apiUrl}|${storeId}|${sortBy}|${reloadKey}`;
     const controller = new AbortController();
@@ -178,7 +169,7 @@ export default function App() {
         if (controller.signal.aborted) return;
         setResult({
           key,
-          error: `Couldn't load data from ${apiUrl}. If the server was asleep, wait 30 seconds and try again. (${err.message})`,
+          error: `Couldn't load data from ${apiUrl}. Make sure the FastAPI server is running. (${err.message})`,
         });
       })
       .finally(() => clearTimeout(wakeTimer));
@@ -187,7 +178,7 @@ export default function App() {
       clearTimeout(wakeTimer);
       controller.abort();
     };
-  }, [isLive, apiUrl, storeId, sortBy, reloadKey]);
+  }, [apiUrl, storeId, sortBy, reloadKey]);
 
   const connect = (event) => {
     event.preventDefault();
@@ -199,11 +190,18 @@ export default function App() {
 
   const storeOptions = useMemo(() => {
     const ids = new Set(["default", storeId]);
-    for (const s of data?.stores || []) {
+    for (const s of liveData?.stores || []) {
       if (s.store_id) ids.add(s.store_id);
     }
     return Array.from(ids);
-  }, [data?.stores, storeId]);
+  }, [liveData?.stores, storeId]);
+
+  const handleStoreIngested = (newStoreId) => {
+    setStoreId(newStoreId);
+    setPickedSku(null);
+    setTab("products");
+    setReloadKey((k) => k + 1);
+  };
 
   return (
     <div className="min-h-screen font-sans antialiased">
@@ -215,57 +213,39 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {isLive && (
-              <label className="flex items-center gap-2 text-sm">
-                <span className="text-muted">Store</span>
-                <select
-                  value={storeId}
-                  onChange={(e) => {
-                    setStoreId(e.target.value);
-                    setReloadKey((k) => k + 1);
-                  }}
-                  className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm font-medium"
-                >
-                  {storeOptions.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted">Store</span>
+              <select
+                value={storeId}
+                onChange={(e) => {
+                  setStoreId(e.target.value);
+                  setPickedSku(null);
+                  setReloadKey((k) => k + 1);
+                }}
+                className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm font-medium"
+              >
+                {storeOptions.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div
-              role="group"
-              aria-label="Data source"
-              className="inline-flex rounded-full border border-line bg-page p-1"
+            <button
+              type="button"
+              onClick={() => setTab("operations")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-pine px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-pine-dark"
             >
-              {[
-                [false, "Sample data"],
-                [true, "Live data"],
-              ].map(([live, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={isLive === live}
-                  onClick={() => {
-                    setIsLive(live);
-                    setReloadKey((k) => k + 1);
-                  }}
-                  className={`rounded-full px-4 py-1.5 text-sm font-medium ${
-                    isLive === live ? "bg-pine text-white" : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+              <Upload className="h-4 w-4" />
+              Import CSV
+            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {isLive && !ENV_API_URL && (
+        {!ENV_API_URL && (
           <form onSubmit={connect} className="flex flex-wrap items-center gap-2">
             <label htmlFor="api-url" className="text-sm font-medium">
               API address
@@ -275,7 +255,7 @@ export default function App() {
               type="url"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="https://your-service.onrender.com"
+              placeholder="http://127.0.0.1:8000"
               className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm sm:max-w-sm"
             />
             <input
@@ -322,61 +302,70 @@ export default function App() {
           </div>
         )}
 
-        {!data && loading && (
+        {!liveData && loading && (
           <p className="flex items-center justify-center gap-2 py-16 text-muted">
             <Loader2 className="h-5 w-5 motion-safe:animate-spin" />
-            Loading your store data
+            Loading your graph data
           </p>
         )}
 
-        {data && skus.length === 0 && (
-          <Empty>
-            No products yet for store "{storeId}". Upload a CSV in Data & exports or seed your graph.
-          </Empty>
+        {liveData && skus.length === 0 && (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-dashed border-line bg-white p-6">
+              <h2 className="text-base font-bold">No order data in "{storeId}" yet</h2>
+              <p className="mt-1 text-sm text-muted">
+                Import a customer orders CSV below to populate your Neo4j graph and compute starter products, bundles, and customer groups.
+              </p>
+            </div>
+            <CsvImportCard
+              apiUrl={apiUrl}
+              apiKey={apiKey}
+              storeId={storeId}
+              onStoreIngested={handleStoreIngested}
+            />
+          </section>
         )}
 
-        {data && (
+        {liveData && skus.length > 0 && (
           <>
-            {skus.length > 0 && (
-              <section className="rounded-2xl bg-pine px-6 py-7 text-white sm:px-8">
-                <p className="text-sm text-white/80">Best product to advertise to new customers</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                  {skus[0].name}
-                </h2>
-                <p className="mt-2 max-w-2xl text-sm text-white/85">
-                  Triggers {skus[0].repeat_transitions_triggered} repeat purchases
-                  {skus[0].first_order_repeat_rate > 0 &&
-                    ` (${percent(skus[0].first_order_repeat_rate)} of first-time buyers come back)`}
-                  {skus[0].avg_first_buyer_ltv > 0 &&
-                    ` with ${money(skus[0].avg_first_buyer_ltv)} average buyer LTV`}
-                  {skus[0].avg_days_to_repeat
-                    ? ` — typically within ${Math.round(skus[0].avg_days_to_repeat)} days.`
-                    : "."}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickedSku(skus[0].sku);
-                      setTab("products");
-                      requestAnimationFrame(() =>
-                        document.getElementById("next-offer")?.scrollIntoView({ block: "nearest" })
-                      );
-                    }}
-                    className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-pine-dark hover:bg-mint"
-                  >
-                    See what to offer next
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("operations")}
-                    className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
-                  >
-                    Export Klaviyo & Meta
-                  </button>
-                </div>
-              </section>
-            )}
+            <section className="rounded-2xl bg-pine px-6 py-7 text-white sm:px-8">
+              <p className="text-sm text-white/80">Best product to advertise to new customers</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                {skus[0].name}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-white/85">
+                Triggers {skus[0].repeat_transitions_triggered} repeat purchases
+                {skus[0].first_order_repeat_rate > 0 &&
+                  ` (${percent(skus[0].first_order_repeat_rate)} of first-time buyers come back)`}
+                {skus[0].avg_first_buyer_ltv > 0 &&
+                  ` with ${money(skus[0].avg_first_buyer_ltv)} average buyer LTV`}
+                {skus[0].avg_days_to_repeat
+                  ? ` — typically within ${Math.round(skus[0].avg_days_to_repeat)} days.`
+                  : "."}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickedSku(skus[0].sku);
+                    setTab("products");
+                    requestAnimationFrame(() =>
+                      document.getElementById("next-offer")?.scrollIntoView({ block: "nearest" })
+                    );
+                  }}
+                  className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-pine-dark hover:bg-mint"
+                >
+                  See what to offer next
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("operations")}
+                  className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
+                >
+                  Import CSV or export flows
+                </button>
+              </div>
+            </section>
 
             <nav aria-label="Sections" className="flex gap-4 overflow-x-auto border-b border-line sm:gap-6">
               {TABS.map((t) => (
@@ -396,47 +385,41 @@ export default function App() {
               ))}
             </nav>
 
-            {tab === "products" && skus.length > 0 && (
+            {tab === "products" && (
               <Products
                 skus={skus}
                 selected={selected}
                 onSelect={setPickedSku}
                 sortBy={sortBy}
                 onSortChange={setSortBy}
-                isLive={isLive}
                 apiUrl={apiUrl}
                 storeId={storeId}
                 reloadKey={reloadKey}
               />
             )}
             {tab === "bundles" && (
-              <Bundles bundles={data.bundles || []} kits={data.kits || []} />
+              <Bundles bundles={liveData.bundles || []} kits={liveData.kits || []} />
             )}
             {tab === "replenishment" && (
-              <Replenishment items={data.replenishment || []} />
+              <Replenishment items={liveData.replenishment || []} />
             )}
             {tab === "groups" && (
               <Groups
-                personas={data.personas || []}
-                segments={data.segments || { summary: {}, at_risk_customers: [] }}
-                isLive={isLive}
+                personas={liveData.personas || []}
+                segments={liveData.segments || { summary: {}, at_risk_customers: [] }}
                 apiUrl={apiUrl}
                 storeId={storeId}
               />
             )}
             {tab === "operations" && (
               <Operations
-                isLive={isLive}
                 apiUrl={apiUrl}
                 apiKey={apiKey}
                 storeId={storeId}
                 skus={skus}
-                attribution={data.attribution || DEMO_ATTRIBUTION}
-                onDemoAttribution={setDemoAttribution}
-                onStoreIngested={(newStoreId) => {
-                  setStoreId(newStoreId);
-                  setReloadKey((k) => k + 1);
-                }}
+                attribution={liveData.attribution}
+                onStoreIngested={handleStoreIngested}
+                onRefresh={() => setReloadKey((k) => k + 1)}
               />
             )}
           </>
@@ -454,13 +437,349 @@ function Empty({ children }) {
   );
 }
 
+function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
+  const [targetStore, setTargetStore] = useState(storeId || "default");
+  const [preset, setPreset] = useState("auto");
+  const [fileName, setFileName] = useState("");
+  const [csvText, setCsvText] = useState("");
+  const [columnMapping, setColumnMapping] = useState({});
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState({ type: "", text: "" });
+
+  const preview = useMemo(() => parseCsvPreview(csvText, 4), [csvText]);
+
+  const applyDetectedMapping = (text, nextPreset, storeName) => {
+    const parsed = parseCsvPreview(text, 4);
+    if (!parsed) {
+      setColumnMapping({});
+      return;
+    }
+    const saved = nextPreset === "auto" ? loadSavedMapping(storeName) : null;
+    setColumnMapping(autoMapColumns(parsed.headers, nextPreset, saved));
+  };
+
+  const loadSelectedFile = async (file) => {
+    if (!file) return;
+    setStatus({ type: "", text: "" });
+    const isExcel = /\.(xlsx|xlsm)$/i.test(file.name);
+    if (isExcel) {
+      setBusy(true);
+      try {
+        const buffer = await file.arrayBuffer();
+        const headers = { "Content-Type": "application/json" };
+        if (apiKey) headers["X-API-Key"] = apiKey;
+        const res = await fetch(`${apiUrl}/ingest/parse-excel`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ file_base64: arrayBufferToBase64(buffer) }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
+        setFileName(file.name);
+        setCsvText(data.csv_text);
+        applyDetectedMapping(data.csv_text, preset, targetStore);
+      } catch (err) {
+        setStatus({ type: "error", text: `Could not read Excel file: ${err.message}` });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    const text = await file.text();
+    setFileName(file.name);
+    setCsvText(text);
+    applyDetectedMapping(text, preset, targetStore);
+  };
+
+  const missingRequired = useMemo(() => {
+    if (!preview) return [];
+    return CANONICAL_FIELDS.filter((f) => f.required && !columnMapping[f.key]).map((f) => f.label);
+  }, [preview, columnMapping]);
+
+  const readyToImport = Boolean(preview && preview.totalRows > 0 && missingRequired.length === 0);
+
+  const handleIngest = async (event) => {
+    event.preventDefault();
+    if (!csvText.trim()) {
+      setStatus({ type: "error", text: "Choose a CSV or Excel file first." });
+      return;
+    }
+    if (!readyToImport) {
+      setStatus({
+        type: "error",
+        text: `Match required columns before importing: ${missingRequired.join(", ")}`,
+      });
+      return;
+    }
+
+    setBusy(true);
+    setStatus({ type: "", text: "" });
+    try {
+      const store = targetStore.trim() || "default";
+      const headers = { "Content-Type": "application/json" };
+      if (apiKey) headers["X-API-Key"] = apiKey;
+
+      const res = await fetch(`${apiUrl}/ingest/csv`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          csv_text: csvText,
+          store_id: store,
+          column_mapping: columnMapping,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
+      saveStoreMapping(store, columnMapping);
+      const skippedNote = data.skipped_rows ? ` (${data.skipped_rows} cancelled/blank rows skipped)` : "";
+      setStatus({
+        type: "ok",
+        text: `Imported ${data.rows_ingested} order rows into "${data.store_id}"${skippedNote}: ${data.stats.products} products, ${data.stats.customers} customers, ${data.stats.repeat_transitions} repeat journeys.`,
+      });
+      onStoreIngested(data.store_id);
+    } catch (err) {
+      setStatus({ type: "error", text: `Import failed: ${err.message}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <FileSpreadsheet className="h-4 w-4 text-pine" />
+            Import any store orders CSV or Excel (.xlsx)
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Upload a Shopify, WooCommerce, Kaggle, or custom spreadsheet — match your columns below and import straight into Neo4j.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={downloadTemplateCsv}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-pine"
+        >
+          <Download className="h-3.5 w-3.5" />
+          Download template CSV
+        </button>
+      </div>
+
+      <form onSubmit={handleIngest} className="mt-4 space-y-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="text-sm font-medium text-muted">
+            Store name
+            <input
+              type="text"
+              value={targetStore}
+              onChange={(e) => setTargetStore(e.target.value)}
+              placeholder="default"
+              className="ml-2 w-36 rounded-lg border border-line bg-page px-3 py-1.5 text-sm font-medium text-ink"
+            />
+          </label>
+
+          <label className="text-sm font-medium text-muted">
+            Export format
+            <select
+              value={preset}
+              onChange={(e) => {
+                const nextPreset = e.target.value;
+                setPreset(nextPreset);
+                applyDetectedMapping(csvText, nextPreset, targetStore);
+              }}
+              className="ml-2 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm font-medium text-ink"
+            >
+              {PRESET_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setPasteOpen((v) => !v)}
+            className="text-xs font-semibold text-pine hover:underline"
+          >
+            {pasteOpen ? "Hide text box" : "Or paste CSV text"}
+          </button>
+        </div>
+
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            loadSelectedFile(e.dataTransfer.files?.[0]);
+          }}
+          className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-page px-4 py-6 text-center hover:border-pine"
+        >
+          <Upload className="h-6 w-6 text-pine" />
+          <span className="mt-2 text-sm font-semibold">
+            {fileName
+              ? `Selected: ${fileName}`
+              : "Click to choose a .csv or .xlsx file, or drag and drop it here"}
+          </span>
+          <span className="mt-1 text-xs text-muted">
+            Supports custom column names, currency symbols ($18.00), and common date formats
+          </span>
+          <input
+            type="file"
+            accept=".csv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(e) => loadSelectedFile(e.target.files?.[0])}
+            className="hidden"
+          />
+        </label>
+
+        {pasteOpen && (
+          <textarea
+            rows={5}
+            value={csvText}
+            onChange={(e) => {
+              const text = e.target.value;
+              setFileName("");
+              setCsvText(text);
+              applyDetectedMapping(text, preset, targetStore);
+            }}
+            placeholder={CSV_TEMPLATE}
+            className="w-full rounded-xl border border-line bg-page p-3 font-mono text-xs"
+          />
+        )}
+
+        {preview && (
+          <div className="space-y-4 rounded-xl border border-line bg-page p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className={`flex items-center gap-2 text-xs font-semibold ${
+                  readyToImport ? "text-pine-dark" : "text-gold"
+                }`}
+              >
+                {readyToImport ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {preview.totalRows} rows detected — all required columns matched.
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    Match required columns: {missingRequired.join(", ")}
+                  </>
+                )}
+              </div>
+              <span className="text-xs text-muted">
+                Saved per store for future uploads
+              </span>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {CANONICAL_FIELDS.map((field) => (
+                <label key={field.key} className="block text-xs">
+                  <span className="font-semibold text-ink">
+                    {field.label}
+                    {field.required && <span className="text-gold"> *</span>}
+                  </span>
+                  <select
+                    value={columnMapping[field.key] || ""}
+                    onChange={(e) =>
+                      setColumnMapping((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    className="mt-1 block w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink"
+                  >
+                    <option value="">— Not mapped —</option>
+                    {preview.headers.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            {preview.rows.length > 0 && (
+              <div className="overflow-x-auto rounded-lg border border-line bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-line bg-page text-muted">
+                    <tr>
+                      <th className="px-3 py-2">Order ID</th>
+                      <th className="px-3 py-2">Customer</th>
+                      <th className="px-3 py-2">Date</th>
+                      <th className="px-3 py-2">SKU</th>
+                      <th className="px-3 py-2">Product</th>
+                      <th className="px-3 py-2">Price</th>
+                      <th className="px-3 py-2">Qty</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {preview.rows.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="px-3 py-1.5 font-medium">
+                          {row[columnMapping.order_id] || "—"}
+                        </td>
+                        <td className="px-3 py-1.5 text-muted">
+                          {row[columnMapping.customer_id] || "—"}
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums">
+                          {row[columnMapping.order_date] || "—"}
+                        </td>
+                        <td className="px-3 py-1.5 font-mono">
+                          {row[columnMapping.sku] || "(auto)"}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          {row[columnMapping.product_name] || "—"}
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums">
+                          {row[columnMapping.price] || "—"}
+                        </td>
+                        <td className="px-3 py-1.5 tabular-nums">
+                          {row[columnMapping.qty] || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={busy || !readyToImport}
+            className="inline-flex items-center gap-2 rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-50"
+          >
+            {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
+            {busy ? "Building graph..." : "Import into graph"}
+          </button>
+        </div>
+
+        {status.text && (
+          <p
+            className={`text-sm font-medium ${
+              status.type === "error" ? "text-red-700" : "text-pine-dark"
+            }`}
+          >
+            {status.text}
+          </p>
+        )}
+      </form>
+    </section>
+  );
+}
+
 function Products({
   skus,
   selected,
   onSelect,
   sortBy,
   onSortChange,
-  isLive,
   apiUrl,
   storeId,
   reloadKey,
@@ -551,16 +870,14 @@ function Products({
 
       <div ref={panel} id="next-offer" className="space-y-4 scroll-mt-4 lg:sticky lg:top-4">
         <NextOffer
-          key={`${selected.sku}-${isLive}-${apiUrl}-${storeId}-${reloadKey}`}
+          key={`${selected.sku}-${apiUrl}-${storeId}-${reloadKey}`}
           product={selected}
-          isLive={isLive}
           apiUrl={apiUrl}
           storeId={storeId}
         />
         <CartUpsellSimulator
           skus={skus}
           selectedSku={selected.sku}
-          isLive={isLive}
           apiUrl={apiUrl}
           storeId={storeId}
         />
@@ -569,14 +886,11 @@ function Products({
   );
 }
 
-function NextOffer({ product, isLive, apiUrl, storeId }) {
-  const [result, setResult] = useState(() =>
-    isLive ? null : demoRecommendation(product.sku)
-  );
+function NextOffer({ product, apiUrl, storeId }) {
+  const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!isLive) return;
     const controller = new AbortController();
     fetch(
       `${apiUrl}/recommend/${encodeURIComponent(product.sku)}?store_id=${encodeURIComponent(storeId)}`,
@@ -591,7 +905,7 @@ function NextOffer({ product, isLive, apiUrl, storeId }) {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [isLive, apiUrl, storeId, product.sku]);
+  }, [apiUrl, storeId, product.sku]);
 
   const nextOrders = (result?.top_next_order_skus || []).filter((n) => n.sku);
   const pairs = (result?.top_bundles || []).filter((b) => b.sku);
@@ -647,7 +961,7 @@ function NextOffer({ product, isLive, apiUrl, storeId }) {
   );
 }
 
-function CartUpsellSimulator({ skus, selectedSku, isLive, apiUrl, storeId }) {
+function CartUpsellSimulator({ skus, selectedSku, apiUrl, storeId }) {
   const [cartSkus, setCartSkus] = useState([selectedSku]);
   const [liveRecs, setLiveRecs] = useState({ key: "", items: [] });
 
@@ -661,10 +975,9 @@ function CartUpsellSimulator({ skus, selectedSku, isLive, apiUrl, storeId }) {
   };
 
   const cartKey = `${apiUrl}|${storeId}|${cartSkus.join(",")}`;
-  const busy = isLive && liveRecs.key !== cartKey;
+  const busy = liveRecs.key !== cartKey;
 
   useEffect(() => {
-    if (!isLive) return;
     const controller = new AbortController();
     fetch(`${apiUrl}/recommend/cart?store_id=${encodeURIComponent(storeId)}`, {
       method: "POST",
@@ -678,9 +991,9 @@ function CartUpsellSimulator({ skus, selectedSku, isLive, apiUrl, storeId }) {
         if (!controller.signal.aborted) setLiveRecs({ key: cartKey, items: [] });
       });
     return () => controller.abort();
-  }, [cartKey, cartSkus, isLive, apiUrl, storeId]);
+  }, [cartKey, cartSkus, apiUrl, storeId]);
 
-  const recs = isLive ? liveRecs.items : demoCartRecommendations(cartSkus);
+  const recs = liveRecs.items;
 
   return (
     <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
@@ -922,25 +1235,14 @@ function Replenishment({ items }) {
   );
 }
 
-function Groups({ personas, segments, isLive, apiUrl, storeId }) {
+function Groups({ personas, segments, apiUrl, storeId }) {
   const summary = segments?.summary || {};
   const atRisk = segments?.at_risk_customers || [];
 
   const exportPersonaAudience = (personaId) => {
-    if (isLive) {
-      window.open(
-        `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&persona_id=${personaId}&format=csv`,
-        "_blank"
-      );
-      return;
-    }
-    const rows = atRisk
-      .filter((c) => c.persona_cluster === personaId)
-      .map((c) => ({ ...c, persona_cluster: personaId }));
-    downloadCsvFile(
-      `meta-audience-group-${personaId + 1}.csv`,
-      ["customer_id", "persona_cluster", "segment", "order_count", "total_spend", "churn_risk"],
-      rows
+    window.open(
+      `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&persona_id=${personaId}&format=csv`,
+      "_blank"
     );
   };
 
@@ -1066,23 +1368,20 @@ function Groups({ personas, segments, isLive, apiUrl, storeId }) {
 }
 
 function Operations({
-  isLive,
   apiUrl,
   apiKey,
   storeId,
   skus,
   attribution,
-  onDemoAttribution,
   onStoreIngested,
+  onRefresh,
 }) {
-  const [uploadStoreId, setUploadStoreId] = useState(storeId);
-  const [csvText, setCsvText] = useState("");
-  const [statusMsg, setStatusMsg] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [gdsMsg, setGdsMsg] = useState("");
+  const [gdsBusy, setGdsBusy] = useState(false);
 
   const [eventSource, setEventSource] = useState("gateway_ad");
   const [eventType, setEventType] = useState("conversion");
-  const [eventSku, setEventSku] = useState(skus[0]?.sku || "CLN-01");
+  const [eventSku, setEventSku] = useState(skus[0]?.sku || "");
   const [eventRevenue, setEventRevenue] = useState("56");
 
   const authHeaders = () => {
@@ -1091,52 +1390,9 @@ function Operations({
     return h;
   };
 
-  const handleFilePick = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    setCsvText(text);
-    setStatusMsg(`Loaded ${file.name} (${text.split("\n").length - 1} lines). Ready to ingest.`);
-  };
-
-  const handleIngest = async (e) => {
-    e.preventDefault();
-    if (!csvText.trim()) {
-      setStatusMsg("Select or paste an orders CSV first.");
-      return;
-    }
-    if (!isLive) {
-      setStatusMsg("Switch to Live data and connect your API to persist uploaded CSVs to Neo4j.");
-      return;
-    }
-    setBusy(true);
-    setStatusMsg("");
-    try {
-      const res = await fetch(`${apiUrl}/ingest/csv`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ csv_text: csvText, store_id: uploadStoreId || "default" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
-      setStatusMsg(
-        `Ingested ${data.rows_ingested} line items into store "${data.store_id}" (${data.stats.products} SKUs, ${data.stats.customers} customers).`
-      );
-      onStoreIngested(data.store_id);
-    } catch (err) {
-      setStatusMsg(`Upload failed: ${err.message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleRunGds = async () => {
-    if (!isLive) {
-      setStatusMsg("Connect to Live data to trigger Aura GDS batch scoring.");
-      return;
-    }
-    setBusy(true);
-    setStatusMsg("");
+    setGdsBusy(true);
+    setGdsMsg("");
     try {
       const res = await fetch(
         `${apiUrl}/pipeline/run-gds?store_id=${encodeURIComponent(storeId)}`,
@@ -1144,104 +1400,20 @@ function Operations({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
-      setStatusMsg(
+      setGdsMsg(
         `Aura GDS finished for "${storeId}": ${data.products_scored} products scored, ${data.persona_clusters} clusters.`
       );
-      onStoreIngested(storeId);
+      onRefresh();
     } catch (err) {
-      setStatusMsg(`GDS run skipped/failed: ${err.message}`);
+      setGdsMsg(`GDS run skipped/failed: ${err.message}`);
     } finally {
-      setBusy(false);
+      setGdsBusy(false);
     }
-  };
-
-  const handleDownloadKlaviyo = () => {
-    if (isLive) {
-      window.open(
-        `${apiUrl}/exports/klaviyo?store_id=${encodeURIComponent(storeId)}&format=csv`,
-        "_blank"
-      );
-      return;
-    }
-    const rows = skus.map((s) => {
-      const rec = demoRecommendation(s.sku);
-      const top = rec.top_next_order_skus[0] || {};
-      return {
-        trigger_sku: s.sku,
-        trigger_product: s.name,
-        persona_cluster: s.persona_cluster,
-        recommended_next_sku: top.sku || "",
-        recommended_next_product: top.name || "",
-        send_after_days: top.median_days_between || s.avg_days_to_repeat || 30,
-        historical_transitions: top.repeat_transitions || 0,
-        replenishment_days: s.median_reorder_days || "",
-      };
-    });
-    downloadCsvFile(
-      "klaviyo-flows-sample.csv",
-      [
-        "trigger_sku",
-        "trigger_product",
-        "persona_cluster",
-        "recommended_next_sku",
-        "recommended_next_product",
-        "send_after_days",
-        "historical_transitions",
-        "replenishment_days",
-      ],
-      rows
-    );
-  };
-
-  const handleDownloadMeta = () => {
-    if (isLive) {
-      window.open(
-        `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&format=csv`,
-        "_blank"
-      );
-      return;
-    }
-    downloadCsvFile(
-      "meta-audiences-sample.csv",
-      ["customer_id", "persona_cluster", "segment", "order_count", "total_spend", "churn_risk"],
-      DEMO_CUSTOMER_SEGMENTS.at_risk_customers
-    );
   };
 
   const handleRecordEvent = async (e) => {
     e.preventDefault();
     const rev = eventType === "conversion" ? Number(eventRevenue) || 0 : 0;
-    if (!isLive) {
-      const next = structuredClone(attribution);
-      let row = next.by_source.find((r) => r.source === eventSource);
-      if (!row) {
-        row = {
-          source: eventSource,
-          impressions: 0,
-          clicks: 0,
-          conversions: 0,
-          revenue: 0,
-          ctr: 0,
-          conversion_rate: 0,
-        };
-        next.by_source.push(row);
-      }
-      if (eventType === "impression") {
-        row.impressions += 1;
-        next.totals.impressions += 1;
-      } else if (eventType === "click") {
-        row.clicks += 1;
-        next.totals.clicks += 1;
-      } else {
-        row.conversions += 1;
-        row.revenue = Number((row.revenue + rev).toFixed(2));
-        next.totals.conversions += 1;
-        next.totals.revenue = Number((next.totals.revenue + rev).toFixed(2));
-      }
-      onDemoAttribution(next);
-      return;
-    }
-
     try {
       const res = await fetch(`${apiUrl}/attribution/events`, {
         method: "POST",
@@ -1250,7 +1422,7 @@ function Operations({
           store_id: storeId,
           event_type: eventType,
           source: eventSource,
-          sku: eventSku,
+          sku: eventSku || null,
           revenue: rev,
         }),
       });
@@ -1258,9 +1430,9 @@ function Operations({
         const d = await res.json();
         throw new Error(d.detail || `Status ${res.status}`);
       }
-      onStoreIngested(storeId);
+      onRefresh();
     } catch (err) {
-      setStatusMsg(`Could not record event: ${err.message}`);
+      setGdsMsg(`Could not record event: ${err.message}`);
     }
   };
 
@@ -1268,6 +1440,13 @@ function Operations({
 
   return (
     <div className="space-y-8">
+      <CsvImportCard
+        apiUrl={apiUrl}
+        apiKey={apiKey}
+        storeId={storeId}
+        onStoreIngested={onStoreIngested}
+      />
+
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <h2 className="text-base font-bold">One-click marketing exports</h2>
@@ -1277,7 +1456,12 @@ function Operations({
           <div className="mt-4 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={handleDownloadKlaviyo}
+              onClick={() =>
+                window.open(
+                  `${apiUrl}/exports/klaviyo?store_id=${encodeURIComponent(storeId)}&format=csv`,
+                  "_blank"
+                )
+              }
               className="inline-flex items-center gap-2 rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark"
             >
               <Download className="h-4 w-4" />
@@ -1285,7 +1469,12 @@ function Operations({
             </button>
             <button
               type="button"
-              onClick={handleDownloadMeta}
+              onClick={() =>
+                window.open(
+                  `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&format=csv`,
+                  "_blank"
+                )
+              }
               className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-pine"
             >
               <Download className="h-4 w-4" />
@@ -1295,53 +1484,21 @@ function Operations({
         </div>
 
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 className="text-base font-bold">Self-serve CSV ingestion & GDS</h2>
+          <h2 className="text-base font-bold">Aura Graph Data Science batch</h2>
           <p className="mt-1 text-sm text-muted">
-            Upload order lines (`order_id, customer_id, order_date, sku, product_name, category, price, qty`) into any store workspace.
+            Optional: recompute Node Similarity, LTV Article Rank, and Louvain clustering via managed Neo4j Aura GDS.
           </p>
-          <form onSubmit={handleIngest} className="mt-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-semibold text-muted">
-                Store ID
-                <input
-                  type="text"
-                  value={uploadStoreId}
-                  onChange={(e) => setUploadStoreId(e.target.value)}
-                  className="ml-2 w-32 rounded-lg border border-line bg-page px-2.5 py-1 text-sm text-ink"
-                />
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-pine">
-                <Upload className="h-3.5 w-3.5" />
-                Pick CSV file
-                <input type="file" accept=".csv,text/csv" onChange={handleFilePick} className="hidden" />
-              </label>
-            </div>
-            <textarea
-              rows={3}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="Or paste order CSV rows here..."
-              className="w-full rounded-lg border border-line bg-page p-2.5 font-mono text-xs"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-60"
-              >
-                {busy ? "Processing..." : "Ingest & score store"}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleRunGds}
-                className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-pine disabled:opacity-60"
-              >
-                Run Aura GDS batch
-              </button>
-            </div>
-            {statusMsg && <p className="text-xs font-medium text-pine-dark">{statusMsg}</p>}
-          </form>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={gdsBusy}
+              onClick={handleRunGds}
+              className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-pine disabled:opacity-60"
+            >
+              {gdsBusy ? "Running GDS..." : `Run Aura GDS for "${storeId}"`}
+            </button>
+          </div>
+          {gdsMsg && <p className="mt-3 text-xs font-medium text-pine-dark">{gdsMsg}</p>}
         </div>
       </section>
 
@@ -1434,18 +1591,26 @@ function Operations({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {(attribution?.by_source || []).map((row) => (
-                <tr key={row.source}>
-                  <td className="py-2.5 pr-4 font-semibold">{row.source}</td>
-                  <td className="py-2.5 pr-4 tabular-nums">{row.impressions}</td>
-                  <td className="py-2.5 pr-4 tabular-nums">{row.clicks}</td>
-                  <td className="py-2.5 pr-4 tabular-nums">{row.conversions}</td>
-                  <td className="py-2.5 pr-4 tabular-nums">{percent(row.ctr)}</td>
-                  <td className="py-2.5 text-right font-semibold text-pine tabular-nums">
-                    {money(row.revenue)}
+              {(attribution?.by_source || []).length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-4 text-center text-sm text-muted">
+                    No attribution events logged for "{storeId}" yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                (attribution?.by_source || []).map((row) => (
+                  <tr key={row.source}>
+                    <td className="py-2.5 pr-4 font-semibold">{row.source}</td>
+                    <td className="py-2.5 pr-4 tabular-nums">{row.impressions}</td>
+                    <td className="py-2.5 pr-4 tabular-nums">{row.clicks}</td>
+                    <td className="py-2.5 pr-4 tabular-nums">{row.conversions}</td>
+                    <td className="py-2.5 pr-4 tabular-nums">{percent(row.ctr)}</td>
+                    <td className="py-2.5 text-right font-semibold text-pine tabular-nums">
+                      {money(row.revenue)}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

@@ -1,3 +1,4 @@
+import base64
 import csv
 import io
 import os
@@ -21,6 +22,7 @@ from graph_pipeline import (
     build_graph_payload,
     compute_local_graph_analytics,
     parse_orders_csv_text,
+    parse_xlsx_bytes_to_csv_text,
     write_store_graph_to_neo4j,
 )
 
@@ -82,6 +84,11 @@ class CartRecommendRequest(BaseModel):
 class CsvIngestBody(BaseModel):
     csv_text: str = Field(min_length=1)
     store_id: str = "default"
+    column_mapping: dict[str, str] | None = None
+
+
+class ExcelParseBody(BaseModel):
+    file_base64: str = Field(min_length=1)
 
 
 class AttributionEventBody(BaseModel):
@@ -629,25 +636,42 @@ def export_meta_audiences(
     )
 
 
+@app.post("/ingest/parse-excel", dependencies=[Depends(verify_api_key)])
+def parse_excel_upload(body: ExcelParseBody):
+    """Convert a base64-encoded .xlsx workbook into CSV text for column mapping & ingestion."""
+    try:
+        raw = base64.b64decode(body.file_base64)
+        csv_text = parse_xlsx_bytes_to_csv_text(raw)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not read Excel workbook: {exc}") from exc
+    return {"csv_text": csv_text}
+
+
 @app.post("/ingest/csv", dependencies=[Depends(verify_api_key)])
 async def ingest_orders_csv(
     request: Request,
     store_id: str = Depends(resolve_store_id),
 ):
-    """Ingest order line-item CSV (raw text/csv or JSON {csv_text, store_id}) and refresh store analytics."""
+    """Ingest order line-item CSV (raw text/csv or JSON {csv_text, store_id, column_mapping})."""
     content_type = (request.headers.get("content-type") or "").lower()
+    column_mapping: dict[str, str] | None = None
     if "application/json" in content_type:
         payload_json = await request.json()
         body = CsvIngestBody(**payload_json)
         csv_text = body.csv_text
         target_store = body.store_id.strip() or store_id
+        column_mapping = body.column_mapping
     else:
         raw_bytes = await request.body()
         csv_text = raw_bytes.decode("utf-8")
         target_store = store_id
 
     try:
-        rows = parse_orders_csv_text(csv_text)
+        rows, parse_stats = parse_orders_csv_text(
+            csv_text,
+            column_mapping=column_mapping,
+            return_stats=True,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -655,7 +679,14 @@ async def ingest_orders_csv(
         build_graph_payload(rows, store_id=target_store)
     )
     stats = write_store_graph_to_neo4j(driver, graph_payload)
-    return {"status": "ok", "store_id": target_store, "rows_ingested": len(rows), "stats": stats}
+    return {
+        "status": "ok",
+        "store_id": target_store,
+        "rows_ingested": len(rows),
+        "skipped_rows": parse_stats["skipped_rows"],
+        "applied_mapping": parse_stats["applied_mapping"],
+        "stats": stats,
+    }
 
 
 @app.post("/pipeline/run-gds", dependencies=[Depends(verify_api_key)])

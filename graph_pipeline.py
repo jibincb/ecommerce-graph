@@ -1,74 +1,490 @@
-"""Shared CSV ingestion, graph construction, local GDS-compatible analytics, and Neo4j persistence."""
+"""Shared CSV/XLSX ingestion, graph construction, local GDS-compatible analytics, and Neo4j persistence."""
 
 from __future__ import annotations
 
 import csv
 import io
-import math
+import re
 import statistics
+import zipfile
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta
 from itertools import combinations
 from typing import Any
+from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 
 DEFAULT_COST_RATIO = 0.35
 
+COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
+    "order_id": (
+        "order_id",
+        "order id",
+        "order",
+        "name",
+        "order number",
+        "order_number",
+        "invoiceno",
+        "invoice_no",
+        "invoice",
+        "transaction_id",
+    ),
+    "customer_id": (
+        "customer_id",
+        "customer id",
+        "customerid",
+        "email",
+        "customer email",
+        "customer_email",
+        "buyer_id",
+        "user_id",
+        "client_id",
+    ),
+    "order_date": (
+        "order_date",
+        "order date",
+        "created at",
+        "created_at",
+        "invoicedate",
+        "invoice_date",
+        "date",
+        "purchase_date",
+        "purchased_at",
+        "paid at",
+    ),
+    "sku": (
+        "sku",
+        "lineitem sku",
+        "lineitem_sku",
+        "variant sku",
+        "product_sku",
+        "stockcode",
+        "stock_code",
+        "item_sku",
+        "product_id",
+    ),
+    "product_name": (
+        "product_name",
+        "product name",
+        "lineitem name",
+        "lineitem_name",
+        "description",
+        "item_name",
+        "title",
+        "product",
+    ),
+    "category": (
+        "category",
+        "product_category",
+        "product type",
+        "product_type",
+        "type",
+        "vendor",
+        "department",
+    ),
+    "price": (
+        "price",
+        "lineitem price",
+        "lineitem_price",
+        "unitprice",
+        "unit_price",
+        "item_price",
+        "amount",
+    ),
+    "unit_cost": (
+        "unit_cost",
+        "unit cost",
+        "cost",
+        "cogs",
+        "cost_per_item",
+    ),
+    "qty": (
+        "qty",
+        "quantity",
+        "lineitem quantity",
+        "lineitem_quantity",
+        "units",
+        "count",
+    ),
+    "status": (
+        "financial status",
+        "financial_status",
+        "status",
+        "order_status",
+    ),
+    "cancelled_at": (
+        "cancelled at",
+        "cancelled_at",
+        "canceled_at",
+    ),
+}
 
-def _parse_date(value: str) -> date:
-    return date.fromisoformat(value.strip()[:10])
+
+def _normalize_header(name: str) -> str:
+    return re.sub(r"[\s_\-]+", " ", name.strip().lower().lstrip("\ufeff")).strip()
 
 
-def _safe_float(value: Any, default: float = 0.0) -> float:
-    if value is None or str(value).strip() == "":
+def infer_column_mapping(
+    fieldnames: list[str],
+    explicit_mapping: dict[str, str] | None = None,
+) -> dict[str, str]:
+    """Resolve canonical field -> CSV header name using explicit mapping and common aliases."""
+    normalized_to_actual: dict[str, str] = {}
+    for col in fieldnames:
+        if col and col.strip():
+            normalized_to_actual[_normalize_header(col)] = col
+
+    mapping: dict[str, str] = {}
+    if explicit_mapping:
+        for canonical, target_col in explicit_mapping.items():
+            if not target_col:
+                continue
+            norm = _normalize_header(target_col)
+            if target_col in fieldnames:
+                mapping[canonical] = target_col
+            elif norm in normalized_to_actual:
+                mapping[canonical] = normalized_to_actual[norm]
+
+    for canonical, aliases in COLUMN_ALIASES.items():
+        if canonical in mapping:
+            continue
+        for alias in aliases:
+            norm_alias = _normalize_header(alias)
+            if norm_alias in normalized_to_actual:
+                mapping[canonical] = normalized_to_actual[norm_alias]
+                break
+
+    return mapping
+
+
+def _parse_flexible_date(value: str) -> date:
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError("Empty date")
+
+    # Handle Excel serial day numbers (e.g. 46023 or 46023.5)
+    if re.fullmatch(r"\d{5}(\.\d+)?", raw):
+        serial = int(float(raw))
+        return date(1899, 12, 30) + timedelta(days=serial)
+
+    # ISO date / timestamp prefix (2026-01-10, 2026-01-10T14:22:00Z, 2026-01-10 14:22:00 -0500)
+    iso_match = re.match(r"^(\d{4}-\d{2}-\d{2})", raw)
+    if iso_match:
+        return date.fromisoformat(iso_match.group(1))
+
+    # Strip trailing timezone offset or AM/PM variations cleanly
+    cleaned = re.sub(r"\s+[+-]\d{2}:?\d{2}$", "", raw).strip()
+    for fmt in (
+        "%m/%d/%Y",
+        "%m/%d/%Y %H:%M",
+        "%m/%d/%Y %H:%M:%S",
+        "%m/%d/%y",
+        "%m/%d/%y %H:%M",
+        "%d/%m/%Y",
+        "%d/%m/%Y %H:%M",
+        "%d-%m-%Y",
+        "%Y/%m/%d",
+        "%Y/%m/%d %H:%M:%S",
+        "%b %d, %Y",
+        "%d %b %Y",
+    ):
+        try:
+            return datetime.strptime(cleaned, fmt).date()
+        except ValueError:
+            continue
+
+    raise ValueError(f"Unrecognized date format: '{raw}'")
+
+
+def _parse_money(value: Any, default: float = 0.0) -> float:
+    if value is None:
         return default
-    return float(value)
+    s = str(value).strip()
+    if not s:
+        return default
+    cleaned = re.sub(r"[^\d.\-]", "", s)
+    if not cleaned or cleaned in {"-", "."}:
+        return default
+    return float(cleaned)
 
 
 def _safe_int(value: Any, default: int = 1) -> int:
     if value is None or str(value).strip() == "":
         return default
-    return int(float(value))
+    cleaned = re.sub(r"[^\d.\-]", "", str(value).strip())
+    if not cleaned:
+        return default
+    return int(float(cleaned))
 
 
-def parse_orders_csv_text(csv_text: str) -> list[dict[str, Any]]:
-    """Parse CSV text into normalized order line-item dictionaries."""
-    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+def _slug_sku(product_name: str) -> str:
+    tokens = re.sub(r"[^A-Za-z0-9]+", "-", product_name.strip().upper()).strip("-")
+    return (tokens[:16] or "SKU-ITEM")
+
+
+def _sniff_delimiter(sample: str) -> str:
+    try:
+        dialect = csv.Sniffer().sniff(sample[:4096], delimiters=",;\t|")
+        return dialect.delimiter
+    except csv.Error:
+        return ","
+
+
+def parse_orders_csv_text(
+    csv_text: str,
+    column_mapping: dict[str, str] | None = None,
+    return_stats: bool = False,
+) -> list[dict[str, Any]] | tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Parse CSV text with flexible headers, currency formatting, and date formats."""
+    cleaned_text = csv_text.lstrip("\ufeff").strip()
+    if not cleaned_text:
+        raise ValueError("CSV file is empty or missing a header row.")
+
+    delimiter = _sniff_delimiter(cleaned_text)
+    reader = csv.DictReader(io.StringIO(cleaned_text), delimiter=delimiter)
     if not reader.fieldnames:
         raise ValueError("CSV file is empty or missing a header row.")
 
-    required = {"order_id", "customer_id", "order_date", "sku", "product_name", "category", "price", "qty"}
-    normalized_fields = {f.strip().lower(): f for f in reader.fieldnames if f}
-    missing = required - set(normalized_fields.keys())
+    fieldnames = [f for f in reader.fieldnames if f is not None]
+    mapping = infer_column_mapping(fieldnames, column_mapping)
+
+    required = {"order_id", "customer_id", "order_date", "product_name", "price", "qty"}
+    missing = required - set(mapping.keys())
     if missing:
-        raise ValueError(f"CSV missing required columns: {', '.join(sorted(missing))}")
+        raise ValueError(
+            f"Could not match required columns ({', '.join(sorted(missing))}). "
+            f"Found headers: {', '.join(fieldnames)}"
+        )
 
     rows: list[dict[str, Any]] = []
+    skipped_rows = 0
+    order_defaults: dict[str, dict[str, str]] = {}
+
     for raw in reader:
-        row = {k.strip().lower(): (v.strip() if isinstance(v, str) else v) for k, v in raw.items() if k}
-        if not row.get("order_id") or not row.get("customer_id") or not row.get("sku"):
+        get_val = lambda key: (raw.get(mapping[key]) or "").strip() if key in mapping else ""
+
+        status = get_val("status").lower()
+        cancelled_at = get_val("cancelled_at")
+        if cancelled_at or status in {"refunded", "voided", "cancelled", "canceled"}:
+            skipped_rows += 1
             continue
-        price = _safe_float(row.get("price"), 0.0)
-        raw_cost = row.get("unit_cost") or row.get("cost")
-        cost_estimated = raw_cost is None or str(raw_cost).strip() == ""
-        cost = round(price * DEFAULT_COST_RATIO, 2) if cost_estimated else _safe_float(raw_cost, 0.0)
+
+        order_id = get_val("order_id")
+        if not order_id:
+            skipped_rows += 1
+            continue
+
+        # Support Shopify-style multi-line orders where customer/date may be blank on row 2+
+        customer_id = get_val("customer_id")
+        raw_date = get_val("order_date")
+        if order_id in order_defaults:
+            customer_id = customer_id or order_defaults[order_id]["customer_id"]
+            raw_date = raw_date or order_defaults[order_id]["order_date"]
+        order_defaults[order_id] = {
+            "customer_id": customer_id,
+            "order_date": raw_date,
+        }
+
+        if not customer_id:
+            customer_id = f"GUEST-{order_id}"
+
+        product_name = get_val("product_name")
+        sku = get_val("sku").upper() or (_slug_sku(product_name) if product_name else "")
+        if not sku:
+            skipped_rows += 1
+            continue
+        if not product_name:
+            product_name = sku
+
+        try:
+            qty = _safe_int(get_val("qty"), 1)
+            if qty <= 0:
+                skipped_rows += 1
+                continue
+            parsed_date = _parse_flexible_date(raw_date)
+            price = _parse_money(get_val("price"), 0.0)
+        except ValueError:
+            skipped_rows += 1
+            continue
+
+        raw_cost = get_val("unit_cost")
+        cost_estimated = raw_cost == ""
+        cost = round(price * DEFAULT_COST_RATIO, 2) if cost_estimated else _parse_money(raw_cost, 0.0)
+        category = get_val("category") or "General"
+
         rows.append(
             {
-                "order_id": row["order_id"],
-                "customer_id": row["customer_id"],
-                "order_date": _parse_date(row["order_date"]).isoformat(),
-                "sku": row["sku"].upper(),
-                "product_name": row["product_name"],
-                "category": row["category"] or "General",
+                "order_id": order_id,
+                "customer_id": customer_id,
+                "order_date": parsed_date.isoformat(),
+                "sku": sku,
+                "product_name": product_name,
+                "category": category,
                 "price": round(price, 2),
                 "cost": round(cost, 2),
                 "cost_estimated": cost_estimated,
-                "qty": max(1, _safe_int(row.get("qty"), 1)),
+                "qty": qty,
             }
         )
+
     if not rows:
-        raise ValueError("CSV contained no valid order rows.")
+        raise ValueError("No valid order rows remained after parsing (check date, SKU, and quantity columns).")
+
+    if return_stats:
+        return rows, {"skipped_rows": skipped_rows, "applied_mapping": mapping}
     return rows
+
+
+def _col_letters_to_index(cell_ref: str) -> int:
+    letters = "".join(ch for ch in cell_ref if ch.isalpha()).upper()
+    idx = 0
+    for ch in letters:
+        idx = idx * 26 + (ord(ch) - ord("A") + 1)
+    return max(0, idx - 1)
+
+
+def parse_xlsx_bytes_to_csv_text(xlsx_bytes: bytes) -> str:
+    """Convert the first worksheet of an .xlsx file into UTF-8 CSV text using stdlib only."""
+    with zipfile.ZipFile(io.BytesIO(xlsx_bytes)) as zf:
+        names = set(zf.namelist())
+        shared_strings: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in ss_root.iter():
+                if si.tag.endswith("}si") or si.tag == "si":
+                    parts = [
+                        t.text or ""
+                        for t in si.iter()
+                        if t.tag.endswith("}t") or t.tag == "t"
+                    ]
+                    shared_strings.append("".join(parts))
+
+        sheet_path = "xl/worksheets/sheet1.xml"
+        if sheet_path not in names:
+            candidates = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+            if not candidates:
+                raise ValueError("Excel workbook contains no worksheets.")
+            sheet_path = candidates[0]
+
+        sheet_root = ET.fromstring(zf.read(sheet_path))
+        table_rows: list[list[str]] = []
+        max_cols = 0
+
+        for row_el in sheet_root.iter():
+            if not (row_el.tag.endswith("}row") or row_el.tag == "row"):
+                continue
+            row_vals: dict[int, str] = {}
+            seq_idx = 0
+            for cell in row_el:
+                if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                    continue
+                ref = cell.attrib.get("r", "")
+                col_idx = _col_letters_to_index(ref) if ref else seq_idx
+                seq_idx = col_idx + 1
+                ctype = cell.attrib.get("t", "")
+
+                val = ""
+                if ctype == "inlineStr":
+                    val = "".join(
+                        t.text or ""
+                        for t in cell.iter()
+                        if t.tag.endswith("}t") or t.tag == "t"
+                    )
+                else:
+                    v_el = next(
+                        (ch for ch in cell if ch.tag.endswith("}v") or ch.tag == "v"),
+                        None,
+                    )
+                    if v_el is not None and v_el.text is not None:
+                        if ctype == "s":
+                            s_idx = int(v_el.text)
+                            val = shared_strings[s_idx] if s_idx < len(shared_strings) else ""
+                        else:
+                            val = v_el.text
+                row_vals[col_idx] = val
+                max_cols = max(max_cols, col_idx + 1)
+
+            if row_vals:
+                dense = [row_vals.get(i, "") for i in range(max_cols)]
+                if any(cell.strip() for cell in dense):
+                    table_rows.append(dense)
+
+    if not table_rows:
+        raise ValueError("Excel worksheet is empty.")
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    for r in table_rows:
+        padded = r + [""] * (max_cols - len(r))
+        writer.writerow(padded)
+    return buf.getvalue()
+
+
+def _index_to_col_letters(idx: int) -> str:
+    letters = []
+    n = idx + 1
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        letters.append(chr(ord("A") + rem))
+    return "".join(reversed(letters))
+
+
+def write_rows_to_xlsx(filepath: str, headers: list[str], rows: list[list[Any]]) -> None:
+    """Write a minimal valid .xlsx workbook using stdlib zipfile so Excel/Sheets open it cleanly."""
+    all_rows = [headers] + rows
+    sheet_lines = [
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+        "<sheetData>",
+    ]
+    for r_idx, row in enumerate(all_rows, start=1):
+        sheet_lines.append(f'<row r="{r_idx}">')
+        for c_idx, val in enumerate(row):
+            ref = f"{_index_to_col_letters(c_idx)}{r_idx}"
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and r_idx > 1:
+                sheet_lines.append(f'<c r="{ref}"><v>{val}</v></c>')
+            else:
+                text = xml_escape("" if val is None else str(val))
+                sheet_lines.append(f'<c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c>')
+        sheet_lines.append("</row>")
+    sheet_lines.append("</sheetData></worksheet>")
+
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        "</Types>"
+    )
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        "</Relationships>"
+    )
+    workbook = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Orders" sheetId="1" r:id="rId1"/></sheets>'
+        "</workbook>"
+    )
+    wb_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        "</Relationships>"
+    )
+
+    with zipfile.ZipFile(filepath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("_rels/.rels", root_rels)
+        zf.writestr("xl/workbook.xml", workbook)
+        zf.writestr("xl/_rels/workbook.xml.rels", wb_rels)
+        zf.writestr("xl/worksheets/sheet1.xml", "".join(sheet_lines))
 
 
 def build_graph_payload(
@@ -91,7 +507,7 @@ def build_graph_payload(
         sku = row["sku"].upper()
         cid = row["customer_id"]
         oid = row["order_id"]
-        odate = _parse_date(row["order_date"])
+        odate = date.fromisoformat(row["order_date"])
         qty = int(row["qty"])
         price = float(row["price"])
         cost = float(row.get("cost", round(price * DEFAULT_COST_RATIO, 2)))
@@ -151,8 +567,8 @@ def build_graph_payload(
         order_count = len(ordered)
         first_date_str = ordered[0][0][0]
         last_date_str = ordered[-1][0][0]
-        first_date = _parse_date(first_date_str)
-        last_date = _parse_date(last_date_str)
+        first_date = date.fromisoformat(first_date_str)
+        last_date = date.fromisoformat(last_date_str)
 
         total_spend = 0.0
         total_margin = 0.0
@@ -190,8 +606,8 @@ def build_graph_payload(
         }
 
         for idx in range(order_count - 1):
-            earlier_date = _parse_date(ordered[idx][0][0])
-            later_date = _parse_date(ordered[idx + 1][0][0])
+            earlier_date = date.fromisoformat(ordered[idx][0][0])
+            later_date = date.fromisoformat(ordered[idx + 1][0][0])
             gap_days = max(1, (later_date - earlier_date).days)
 
             earlier_skus = {it["sku"] for it in ordered[idx][1]}
@@ -223,7 +639,6 @@ def build_graph_payload(
         days_list = st["days"]
         avg_days = round(sum(days_list) / len(days_list), 1)
         med_days = round(float(statistics.median(days_list)), 1)
-        # Weight transitions by downstream margin factor so high-LTV journeys rank higher
         ltv_weight = round(st["transitions"] + (st["downstream_margin"] / 50.0), 4)
         followed_rows.append(
             {
@@ -387,7 +802,6 @@ def _detect_communities(
         if not moved:
             break
 
-    # Re-index communities 0..K-1 ordered by descending cluster size
     counts = Counter(comm.values())
     ordered_ids = [cid for cid, _ in counts.most_common()]
     remap = {old: idx for idx, old in enumerate(ordered_ids)}
@@ -408,7 +822,6 @@ def compute_local_graph_analytics(
 
     skus = sorted(products.keys())
 
-    # 1. Node Similarity (Jaccard) on Product -> Customer
     buyers_by_sku: dict[str, set[str]] = defaultdict(set)
     for row in purchased_by:
         buyers_by_sku[row["sku"]].add(row["cid"])
@@ -436,7 +849,6 @@ def compute_local_graph_analytics(
             if sku_a < sku_b:
                 undirected_sim.append((sku_a, sku_b, score))
 
-    # 2. Article Rank for LTV-weighted gateway_score and Order #1 gateway_score
     ltv_edges = [(f["later"], f["earlier"], f["ltv_weight"]) for f in followed_from]
     first_order_edges = [
         (f["later"], f["earlier"], float(f["first_order_transitions"]))
@@ -446,8 +858,6 @@ def compute_local_graph_analytics(
 
     gateway_scores = _article_rank(skus, ltv_edges)
     first_order_scores = _article_rank(skus, first_order_edges)
-
-    # 3. Community detection for buyer personas
     clusters = _detect_communities(skus, undirected_sim)
 
     for sku, p in products.items():
@@ -455,7 +865,6 @@ def compute_local_graph_analytics(
         p["first_order_gateway_score"] = first_order_scores.get(sku, 0.0)
         p["persona_cluster"] = clusters.get(sku, 0)
 
-    # 4. Customer persona assignment & churn risk
     followup_days_by_sku: dict[str, list[float]] = defaultdict(list)
     for f in followed_from:
         followup_days_by_sku[f["earlier"]].append(f["median_days_between"])
@@ -495,7 +904,6 @@ def write_store_graph_to_neo4j(driver: Any, payload: dict[str, Any]) -> dict[str
     """Persist a store's graph (products, customers, edges, and analytics) into Neo4j."""
     store_id = payload["store_id"]
 
-    # Upgrade legacy single-property constraints if present so multi-store keys work cleanly.
     driver.execute_query("DROP CONSTRAINT product_sku IF EXISTS")
     driver.execute_query("DROP CONSTRAINT customer_id IF EXISTS")
     driver.execute_query(
