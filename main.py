@@ -6,6 +6,7 @@ import uuid
 import certifi
 
 os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from itertools import combinations
@@ -124,15 +125,16 @@ def list_stores():
 @app.get("/gateway-skus")
 def get_gateway_skus(
     limit: int = 15,
-    sort_by: Literal["gateway_score", "first_order", "ltv", "margin"] = "gateway_score",
+    sort_by: Literal["gateway_score", "first_order", "ltv", "margin", "bridge"] = "gateway_score",
     store_id: str = Depends(resolve_store_id),
 ):
-    """Products ranked by repeat-purchase power, first-order conversion, LTV, or margin."""
+    """Products ranked by repeat-purchase power, first-order conversion, LTV, margin, or bridge centrality."""
     order_clause = {
         "gateway_score": "gateway_score DESC, repeat_transitions_triggered DESC",
         "first_order": "first_order_repeat_rate DESC, first_order_gateway_score DESC",
         "ltv": "downstream_margin DESC, avg_first_buyer_ltv DESC",
         "margin": "margin DESC, gateway_score DESC",
+        "bridge": "bridge_score DESC, cross_persona_links DESC, gateway_score DESC",
     }[sort_by]
 
     query = f"""
@@ -160,6 +162,14 @@ def get_gateway_skus(
         round(coalesce(p.first_order_repeat_rate, 0.0), 4) AS first_order_repeat_rate,
         round(coalesce(p.avg_first_buyer_ltv, p.price), 2) AS avg_first_buyer_ltv,
         p.persona_cluster AS persona_cluster,
+        round(coalesce(p.bridge_score, 0.0), 4) AS bridge_score,
+        coalesce(p.cross_persona_links, 0) AS cross_persona_links,
+        coalesce(p.is_bridge_sku, false) AS is_bridge_sku,
+        coalesce(p.return_count, 0) AS return_count,
+        round(coalesce(p.return_rate, 0.0), 4) AS return_rate,
+        p.avg_rating AS avg_rating,
+        p.inventory_qty AS inventory_qty,
+        coalesce(p.toxic_warning, false) AS toxic_warning,
         repeat_transitions_triggered,
         first_order_transitions,
         downstream_revenue,
@@ -168,6 +178,31 @@ def get_gateway_skus(
         coalesce(p.reorder_count, 0) AS reorder_count,
         p.median_reorder_days AS median_reorder_days
     ORDER BY {order_clause}
+    LIMIT $limit
+    """
+    records, _, _ = driver.execute_query(query, store_id=store_id, limit=limit)
+    return [r.data() for r in records]
+
+
+@app.get("/bridge-skus")
+def get_bridge_skus(limit: int = 10, store_id: str = Depends(resolve_store_id)):
+    """Bridge SKUs ranked by Betweenness Centrality connecting distinct buyer personas."""
+    query = f"""
+    MATCH (p:Product)
+    WHERE {STORE_FILTER_P}
+    OPTIONAL MATCH (p)-[s:SIMILAR_BUNDLE]-(other:Product)
+    WHERE other.persona_cluster IS NOT NULL AND other.persona_cluster <> p.persona_cluster
+    RETURN
+        p.sku AS sku,
+        p.name AS name,
+        p.category AS category,
+        p.price AS price,
+        p.persona_cluster AS persona_cluster,
+        round(coalesce(p.bridge_score, 0.0), 4) AS bridge_score,
+        coalesce(p.cross_persona_links, 0) AS cross_persona_links,
+        coalesce(p.is_bridge_sku, false) AS is_bridge_sku,
+        collect(DISTINCT other.category)[0..4] AS bridged_categories
+    ORDER BY bridge_score DESC, cross_persona_links DESC
     LIMIT $limit
     """
     records, _, _ = driver.execute_query(query, store_id=store_id, limit=limit)
@@ -404,13 +439,16 @@ def recommend_for_cart(
     WHERE {STORE_FILTER_P.replace('p.', 'src.')} AND src.sku IN $cart_skus
     OPTIONAL MATCH (src)-[s:SIMILAR_BUNDLE]->(cand1:Product)
     WHERE NOT cand1.sku IN $excluded
+      AND (cand1.inventory_qty IS NULL OR cand1.inventory_qty > 0)
     OPTIONAL MATCH (cand2:Product)-[f:FOLLOWED_FROM]->(src)
     WHERE NOT cand2.sku IN $excluded
+      AND (cand2.inventory_qty IS NULL OR cand2.inventory_qty > 0)
     WITH collect({{
             sku: cand1.sku,
             name: cand1.name,
             price: cand1.price,
             category: cand1.category,
+            inventory_qty: cand1.inventory_qty,
             score: s.score * 10.0,
             days: null,
             reason: 'affinity'
@@ -420,6 +458,7 @@ def recommend_for_cart(
             name: cand2.name,
             price: cand2.price,
             category: cand2.category,
+            inventory_qty: cand2.inventory_qty,
             score: toFloat(f.transitions),
             days: f.median_days_between,
             reason: 'next_order'
@@ -431,6 +470,7 @@ def recommend_for_cart(
         c.name AS name,
         c.price AS price,
         c.category AS category,
+        c.inventory_qty AS inventory_qty,
         round(sum(c.score), 2) AS recommendation_score,
         round(avg(c.days), 1) AS suggested_timing_days,
         collect(DISTINCT c.reason) AS signals
@@ -522,6 +562,212 @@ def get_customer_segments(
     risk_recs, _, _ = driver.execute_query(at_risk_query, store_id=store_id, limit=limit)
     summary = summary_recs[0].data() if summary_recs else {}
     return {"summary": summary, "at_risk_customers": [r.data() for r in risk_recs]}
+
+
+@app.get("/channels")
+def get_channel_roi(store_id: str = Depends(resolve_store_id)):
+    """Acquisition channel & promo discount ROI ranked by VIP repeat conversion and LTV."""
+    query = """
+    MATCH (ch:Channel)
+    WHERE ch.store_id = $store_id OR (ch.store_id IS NULL AND $store_id = 'default')
+    RETURN
+        ch.name AS channel,
+        ch.customers AS customers,
+        ch.vip_count AS vip_count,
+        ch.repeat_count AS repeat_count,
+        ch.one_and_done_count AS one_and_done_count,
+        round(coalesce(ch.vip_rate, 0.0), 4) AS vip_rate,
+        round(coalesce(ch.repeat_rate, 0.0), 4) AS repeat_rate,
+        round(coalesce(ch.avg_ltv, 0.0), 2) AS avg_ltv,
+        round(coalesce(ch.total_revenue, 0.0), 2) AS total_revenue,
+        round(coalesce(ch.avg_discount_pct, 0.0), 1) AS avg_discount_pct,
+        coalesce(ch.returns, 0) AS returns
+    ORDER BY vip_rate DESC, avg_ltv DESC
+    """
+    records, _, _ = driver.execute_query(query, store_id=store_id)
+    return [r.data() for r in records]
+
+
+@app.get("/customers/future-vips")
+def get_future_vips(
+    limit: int = 15,
+    min_score: float = 0.25,
+    store_id: str = Depends(resolve_store_id),
+):
+    """1-order buyers whose purchase and channel signature closely matches existing VIPs."""
+    query = f"""
+    MATCH (c:Customer)
+    WHERE {STORE_FILTER_C}
+      AND c.segment = 'one_and_done'
+      AND coalesce(c.future_vip_score, 0.0) >= $min_score
+    RETURN
+        c.customer_id AS customer_id,
+        c.first_order_sku AS first_order_sku,
+        coalesce(c.traffic_source, 'Direct / Unknown') AS traffic_source,
+        c.total_spend AS total_spend,
+        c.first_order_date AS first_order_date,
+        round(c.future_vip_score, 4) AS future_vip_score,
+        coalesce(c.future_vip_reason, '') AS future_vip_reason
+    ORDER BY future_vip_score DESC, c.total_spend DESC
+    LIMIT $limit
+    """
+    records, _, _ = driver.execute_query(query, store_id=store_id, min_score=min_score, limit=limit)
+    return [r.data() for r in records]
+
+
+@app.get("/journeys/{sku}")
+def get_sku_journeys(sku: str, store_id: str = Depends(resolve_store_id)):
+    """Neighborhood graph (nodes + edges) and 3-step customer journey paths starting from SKU."""
+    target_sku = sku.upper()
+    graph_query = f"""
+    MATCH (p:Product)
+    WHERE {STORE_FILTER_P} AND p.sku = $sku
+    OPTIONAL MATCH (nxt:Product)-[f:FOLLOWED_FROM]->(p)
+    WITH p, collect({{
+        sku: nxt.sku, name: nxt.name, category: nxt.category,
+        price: nxt.price, persona_cluster: nxt.persona_cluster,
+        transitions: f.transitions, median_days: f.median_days_between
+    }})[0..5] AS next_links
+    OPTIONAL MATCH (p)-[s:SIMILAR_BUNDLE]->(sim:Product)
+    WITH p, next_links, s, sim ORDER BY s.score DESC
+    RETURN
+        p.sku AS sku,
+        p.name AS name,
+        p.category AS category,
+        p.price AS price,
+        p.persona_cluster AS persona_cluster,
+        round(coalesce(p.gateway_score, 0.0), 4) AS gateway_score,
+        round(coalesce(p.bridge_score, 0.0), 4) AS bridge_score,
+        coalesce(p.is_bridge_sku, false) AS is_bridge_sku,
+        next_links,
+        collect({{
+            sku: sim.sku, name: sim.name, category: sim.category,
+            price: sim.price, persona_cluster: sim.persona_cluster,
+            score: round(s.score, 3)
+        }})[0..5] AS bundle_links
+    """
+    g_recs, _, _ = driver.execute_query(graph_query, store_id=store_id, sku=target_sku)
+    if not g_recs:
+        raise HTTPException(status_code=404, detail=f"SKU '{sku}' not found.")
+    center = g_recs[0].data()
+
+    # Build 3-step multi-hop journey paths from OrderLine ledger
+    orders_query = """
+    MATCH (o:OrderLine)
+    WHERE (o.store_id = $store_id OR (o.store_id IS NULL AND $store_id = 'default'))
+      AND coalesce(o.is_returned, false) = false
+    RETURN o.customer_id AS cid, o.order_date AS odate, o.order_id AS oid, o.sku AS sku, o.product_name AS name
+    ORDER BY odate ASC, oid ASC
+    """
+    o_recs, _, _ = driver.execute_query(orders_query, store_id=store_id)
+    sku_names = {center["sku"]: center["name"]}
+    cust_orders: dict[str, dict[tuple[str, str], list[str]]] = defaultdict(lambda: defaultdict(list))
+    for rec in o_recs:
+        d = rec.data()
+        sku_names[d["sku"]] = d["name"]
+        cust_orders[d["cid"]][(d["odate"], d["oid"])].append(d["sku"])
+
+    starters = 0
+    hop2_counts: Counter[str] = Counter()
+    path_counts: Counter[tuple[str, ...]] = Counter()
+    for order_map in cust_orders.values():
+        ordered = [sorted(set(skus)) for _, skus in sorted(order_map.items())]
+        if not ordered or target_sku not in ordered[0]:
+            continue
+        starters += 1
+        if len(ordered) >= 2:
+            step2 = next((s for s in ordered[1] if s != target_sku), ordered[1][0])
+            hop2_counts[step2] += 1
+            if len(ordered) >= 3:
+                step3 = next((s for s in ordered[2] if s not in {target_sku, step2}), ordered[2][0])
+                path_counts[(target_sku, step2, step3)] += 1
+            else:
+                path_counts[(target_sku, step2)] += 1
+
+    paths = [
+        {
+            "steps": [{"sku": s, "name": sku_names.get(s, s)} for s in path],
+            "customers": cnt,
+            "share": round(cnt / starters, 4) if starters > 0 else 0.0,
+        }
+        for path, cnt in path_counts.most_common(6)
+    ]
+
+    return {
+        "center": {
+            "sku": center["sku"],
+            "name": center["name"],
+            "category": center["category"],
+            "price": center["price"],
+            "persona_cluster": center["persona_cluster"],
+            "gateway_score": center["gateway_score"],
+            "bridge_score": center["bridge_score"],
+            "is_bridge_sku": center["is_bridge_sku"],
+        },
+        "next_links": [x for x in center["next_links"] if x.get("sku")],
+        "bundle_links": [x for x in center["bundle_links"] if x.get("sku")],
+        "starters": starters,
+        "repeat_buyers": sum(hop2_counts.values()),
+        "paths": paths,
+    }
+
+
+@app.get("/insights/opportunity")
+def get_revenue_opportunity(store_id: str = Depends(resolve_store_id)):
+    """Estimate monthly revenue upside across missed bundles, churn win-backs, and refills."""
+    cust_q = f"""
+    MATCH (c:Customer)
+    WHERE {STORE_FILTER_C}
+    RETURN
+        sum(CASE WHEN c.segment = 'one_and_done' THEN 1 ELSE 0 END) AS one_and_done,
+        sum(CASE WHEN c.churn_risk = 'high' THEN 1 ELSE 0 END) AS high_churn,
+        round(avg(c.avg_order_value), 2) AS avg_aov
+    """
+    bundle_q = f"""
+    MATCH (a:Product)-[s:SIMILAR_BUNDLE]->(b:Product)
+    WHERE {STORE_FILTER_A} AND a.sku < b.sku
+    OPTIONAL MATCH (a)-[c:CO_PURCHASED]-(b)
+    WITH a, b, s.score AS score, coalesce(c.same_cart_orders, 0) AS same_cart
+    WHERE same_cart <= 2
+    RETURN round(avg(a.price + b.price) * 0.88, 2) AS avg_bundle_price, count(*) AS missed_bundles
+    """
+    refill_q = f"""
+    MATCH (p:Product)
+    WHERE {STORE_FILTER_P}
+    RETURN
+        round(sum(coalesce(p.reorder_count, 0) * p.price), 2) AS refill_rev,
+        sum(CASE WHEN coalesce(p.toxic_warning, false) THEN 1 ELSE 0 END) AS toxic_skus,
+        sum(CASE WHEN p.inventory_qty IS NOT NULL AND p.inventory_qty <= 0 THEN 1 ELSE 0 END) AS out_of_stock_skus,
+        sum(CASE WHEN coalesce(p.is_bridge_sku, false) THEN 1 ELSE 0 END) AS bridge_skus
+    """
+    c_rec = driver.execute_query(cust_q, store_id=store_id)[0]
+    b_rec = driver.execute_query(bundle_q, store_id=store_id)[0]
+    r_rec = driver.execute_query(refill_q, store_id=store_id)[0]
+
+    c_d = c_rec[0].data() if c_rec else {}
+    b_d = b_rec[0].data() if b_rec else {}
+    r_d = r_rec[0].data() if r_rec else {}
+
+    one_and_done = c_d.get("one_and_done") or 0
+    high_churn = c_d.get("high_churn") or 0
+    avg_aov = c_d.get("avg_aov") or 30.0
+    avg_bundle = b_d.get("avg_bundle_price") or 45.0
+    refill_rev = r_d.get("refill_rev") or 0.0
+
+    # Conservative 15% conversion uplift assumptions
+    bundle_upside = round(one_and_done * 0.15 * avg_bundle, 2)
+    winback_upside = round(high_churn * 0.20 * avg_aov, 2)
+    refill_upside = round(refill_rev * 0.25, 2)
+    return {
+        "total_opportunity": round(bundle_upside + winback_upside + refill_upside, 2),
+        "bundle_upside": bundle_upside,
+        "winback_upside": winback_upside,
+        "refill_upside": refill_upside,
+        "missed_bundles": b_d.get("missed_bundles") or 0,
+        "toxic_skus": r_d.get("toxic_skus") or 0,
+        "out_of_stock_skus": r_d.get("out_of_stock_skus") or 0,
+        "bridge_skus": r_d.get("bridge_skus") or 0,
+    }
 
 
 def _to_csv_text(fieldnames: list[str], rows: list[dict]) -> str:

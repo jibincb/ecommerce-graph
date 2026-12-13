@@ -8,6 +8,11 @@ export const CANONICAL_FIELDS = [
   { key: "qty", label: "Quantity", required: true },
   { key: "category", label: "Category (optional)", required: false },
   { key: "unit_cost", label: "Unit cost (optional)", required: false },
+  { key: "traffic_source", label: "Traffic source (optional)", required: false },
+  { key: "discount_percent", label: "Discount % (optional)", required: false },
+  { key: "rating", label: "Rating (optional)", required: false },
+  { key: "is_returned", label: "Returned flag (optional)", required: false },
+  { key: "inventory_qty", label: "Stock qty (optional)", required: false },
 ];
 
 export function getMissingRequiredFields(mapping) {
@@ -48,6 +53,11 @@ const ALIASES = {
     ],
     unit_cost: ["unit_cost", "unit cost", "cost", "cogs"],
     qty: ["qty", "quantity", "lineitem quantity", "units", "count"],
+    traffic_source: ["traffic_source", "traffic source", "utm_source", "acquisition channel", "channel", "source"],
+    discount_percent: ["discount_percent", "discount percent", "discount_pct", "discount", "promo discount"],
+    rating: ["rating", "review_rating", "stars"],
+    is_returned: ["is_returned", "returned", "return_flag"],
+    inventory_qty: ["inventory_qty", "inventory", "stock", "stock on hand", "qty available"],
   },
   shopify: {
     order_id: ["name", "order_id", "id"],

@@ -96,13 +96,20 @@ class TestGraphPipeline(unittest.TestCase):
             "O-102,2025-02-15,C-900,PROD-22,Haircare,25.0,0,1,US,Organic,Card,0.0,4,1,25.0,25.0,10.0\n"
         )
         ks_rows, ks_stats = gp.parse_orders_csv_text(kaggle_shopify_csv, return_stats=True)
-        self.assertEqual(len(ks_rows), 1)
-        self.assertEqual(ks_stats["skipped_rows"], 1)
+        self.assertEqual(len(ks_rows), 2)
+        self.assertEqual(ks_stats["skipped_rows"], 0)
         self.assertEqual(ks_rows[0]["sku"], "PROD-11")
         self.assertEqual(ks_rows[0]["product_name"], "Skincare (PROD-11)")
         self.assertEqual(ks_rows[0]["price"], 40.0)
+        self.assertEqual(ks_rows[0]["traffic_source"], "Ads")
         self.assertFalse(ks_rows[0]["cost_estimated"])
         self.assertEqual(ks_rows[0]["cost"], 25.0)
+        self.assertTrue(ks_rows[1]["is_returned"])
+
+        ks_enriched = gp.compute_local_graph_analytics(gp.build_graph_payload(ks_rows))
+        self.assertEqual(ks_enriched["products"]["PROD-22"]["return_rate"], 1.0)
+        self.assertTrue(ks_enriched["products"]["PROD-22"]["toxic_warning"])
+        self.assertEqual(len(ks_enriched["returned_by"]), 1)
 
     def test_build_graph_payload_and_local_analytics(self):
         rows = gp.parse_orders_csv_text(SAMPLE_CSV)
@@ -349,6 +356,79 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(summary["totals"]["ctr"], 0.25)
         self.assertEqual(summary["totals"]["conversion_rate"], 0.2)
         self.assertEqual(summary["totals"]["revenue"], 250.0)
+
+    def test_sample_orders_bridge_channels_future_vips_and_journeys_api(self):
+        with open("sample_orders.csv") as f:
+            rows = gp.parse_orders_csv_text(f.read())
+        enriched = gp.compute_local_graph_analytics(gp.build_graph_payload(rows))
+        self.assertGreater(len(enriched["channels"]), 1)
+        self.assertTrue(any(p["is_bridge_sku"] for p in enriched["products"].values()))
+        self.assertTrue(any(p["toxic_warning"] for p in enriched["products"].values()))
+        one_timers = [c for c in enriched["customers"].values() if c["segment"] == "one_and_done"]
+        self.assertTrue(any(c["future_vip_score"] > 0 for c in one_timers))
+
+        def journey_exec(query, **kwargs):
+            if "OPTIONAL MATCH (nxt:Product)" in query:
+                return (
+                    [
+                        FakeRecord(
+                            {
+                                "sku": "CLN-01",
+                                "name": "Vitamin C Gel Cleanser",
+                                "category": "Skincare",
+                                "price": 18.0,
+                                "persona_cluster": 0,
+                                "gateway_score": 0.41,
+                                "bridge_score": 0.12,
+                                "is_bridge_sku": True,
+                                "next_links": [
+                                    {
+                                        "sku": "SRM-02",
+                                        "name": "Niacinamide 10% Serum",
+                                        "category": "Skincare",
+                                        "price": 34.0,
+                                        "persona_cluster": 0,
+                                        "transitions": 12,
+                                        "median_days": 24.0,
+                                    }
+                                ],
+                                "bundle_links": [],
+                            }
+                        )
+                    ],
+                    None,
+                    None,
+                )
+            if "MATCH (o:OrderLine)" in query:
+                return (
+                    [
+                        FakeRecord({"cid": "C1", "odate": "2026-01-01", "oid": "O1", "sku": "CLN-01", "name": "Cleanser"}),
+                        FakeRecord({"cid": "C1", "odate": "2026-01-20", "oid": "O2", "sku": "SRM-02", "name": "Serum"}),
+                        FakeRecord({"cid": "C1", "odate": "2026-02-15", "oid": "O3", "sku": "MOI-03", "name": "Cream"}),
+                    ],
+                    None,
+                    None,
+                )
+            return ([], None, None)
+
+        self.mock_driver.execute_query.side_effect = journey_exec
+        j = main.get_sku_journeys("CLN-01", store_id="default")
+        self.assertEqual(j["starters"], 1)
+        self.assertEqual(j["repeat_buyers"], 1)
+        self.assertEqual([s["sku"] for s in j["paths"][0]["steps"]], ["CLN-01", "SRM-02", "MOI-03"])
+
+    def test_opportunity_estimator(self):
+        self.mock_driver.execute_query.side_effect = [
+            ([FakeRecord({"one_and_done": 40, "high_churn": 20, "avg_aov": 35.0})], None, None),
+            ([FakeRecord({"avg_bundle_price": 50.0, "missed_bundles": 3})], None, None),
+            ([FakeRecord({"refill_rev": 400.0, "toxic_skus": 1, "out_of_stock_skus": 1, "bridge_skus": 2})], None, None),
+        ]
+        opp = main.get_revenue_opportunity(store_id="default")
+        self.assertEqual(opp["bundle_upside"], 300.0)
+        self.assertEqual(opp["winback_upside"], 140.0)
+        self.assertEqual(opp["refill_upside"], 100.0)
+        self.assertEqual(opp["total_opportunity"], 540.0)
+        self.assertEqual(opp["bridge_skus"], 2)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import io
 import re
 import statistics
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from datetime import date, datetime, timedelta
 from itertools import combinations
 from typing import Any
@@ -133,6 +133,36 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "is_returned",
         "returned",
         "return_flag",
+    ),
+    "traffic_source": (
+        "traffic_source",
+        "utm_source",
+        "acquisition_channel",
+        "channel",
+        "source",
+    ),
+    "discount_percent": (
+        "discount_percent",
+        "discount_pct",
+        "discount",
+        "promo_discount",
+    ),
+    "rating": (
+        "rating",
+        "review_rating",
+        "stars",
+    ),
+    "inventory_qty": (
+        "inventory_qty",
+        "inventory",
+        "stock",
+        "stock_on_hand",
+        "qty_available",
+    ),
+    "customer_country": (
+        "customer_country",
+        "country",
+        "region",
     ),
 }
 
@@ -284,10 +314,10 @@ def parse_orders_csv_text(
 
         status = get_val("status").lower()
         cancelled_at = get_val("cancelled_at")
-        is_returned = get_val("is_returned").lower() in {"1", "true", "yes", "y"}
-        if cancelled_at or is_returned or status in {"refunded", "voided", "cancelled", "canceled"}:
+        if cancelled_at or status in {"refunded", "voided", "cancelled", "canceled"}:
             skipped_rows += 1
             continue
+        is_returned = get_val("is_returned").lower() in {"1", "true", "yes", "y"}
 
         order_id = get_val("order_id")
         if not order_id:
@@ -341,6 +371,13 @@ def parse_orders_csv_text(
             cost_estimated = True
             cost = round(price * DEFAULT_COST_RATIO, 2)
 
+        raw_discount = get_val("discount_percent")
+        discount_pct = round(_parse_money(raw_discount, 0.0), 2) if raw_discount != "" else 0.0
+        raw_rating = get_val("rating")
+        rating = round(_parse_money(raw_rating, 0.0), 2) if raw_rating != "" else None
+        raw_inv = get_val("inventory_qty")
+        inventory_qty = _safe_int(raw_inv, 0) if raw_inv != "" else None
+
         rows.append(
             {
                 "order_id": order_id,
@@ -353,6 +390,12 @@ def parse_orders_csv_text(
                 "cost": round(cost, 2),
                 "cost_estimated": cost_estimated,
                 "qty": qty,
+                "is_returned": is_returned,
+                "traffic_source": get_val("traffic_source") or "Direct / Unknown",
+                "discount_percent": discount_pct,
+                "rating": rating,
+                "inventory_qty": inventory_qty,
+                "customer_country": get_val("customer_country") or "",
             }
         )
 
@@ -528,6 +571,23 @@ def build_graph_payload(
     purchased_by: dict[tuple[str, str], dict[str, Any]] = defaultdict(
         lambda: {"total_qty": 0, "order_count": 0, "total_spend": 0.0, "_orders": set()}
     )
+    returned_by: dict[tuple[str, str], dict[str, Any]] = defaultdict(
+        lambda: {"returns": 0, "total_qty": 0}
+    )
+    prod_quality: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"total_lines": 0, "returns": 0, "ratings": [], "inventory_qty": None}
+    )
+    cust_meta: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {
+            "discounts": [],
+            "returns": 0,
+            "country": "",
+            "first_channel": "",
+            "first_date": None,
+            "last_date": None,
+            "first_sku": "",
+        }
+    )
 
     max_order_date: date | None = None
 
@@ -541,6 +601,7 @@ def build_graph_payload(
         cost = float(row.get("cost", round(price * DEFAULT_COST_RATIO, 2)))
         margin = round(price - cost, 2)
         margin_pct = round((margin / price), 4) if price > 0 else 0.0
+        is_ret = bool(row.get("is_returned", False))
 
         if max_order_date is None or odate > max_order_date:
             max_order_date = odate
@@ -558,6 +619,34 @@ def build_graph_payload(
             "cost_estimated": bool(row.get("cost_estimated", True)),
         }
 
+        pq = prod_quality[sku]
+        pq["total_lines"] += 1
+        if row.get("rating") is not None:
+            pq["ratings"].append(float(row["rating"]))
+        if row.get("inventory_qty") is not None:
+            pq["inventory_qty"] = int(row["inventory_qty"])
+
+        cm = cust_meta[cid]
+        cm["discounts"].append(float(row.get("discount_percent") or 0.0))
+        if row.get("customer_country"):
+            cm["country"] = row["customer_country"]
+        if not cm["first_channel"]:
+            cm["first_channel"] = row.get("traffic_source") or "Direct / Unknown"
+        if not cm["first_sku"]:
+            cm["first_sku"] = sku
+        if cm["first_date"] is None or odate < cm["first_date"]:
+            cm["first_date"] = odate
+        if cm["last_date"] is None or odate > cm["last_date"]:
+            cm["last_date"] = odate
+
+        if is_ret:
+            pq["returns"] += 1
+            cm["returns"] += 1
+            rb = returned_by[(sku, cid)]
+            rb["returns"] += 1
+            rb["total_qty"] += qty
+            continue
+
         pb = purchased_by[(sku, cid)]
         pb["total_qty"] += qty
         pb["total_spend"] = round(pb["total_spend"] + price * qty, 2)
@@ -565,7 +654,13 @@ def build_graph_payload(
         pb["order_count"] = len(pb["_orders"])
 
         customers_orders[cid][(odate.isoformat(), oid)].append(
-            {"sku": sku, "qty": qty, "price": price, "margin": margin}
+            {
+                "sku": sku,
+                "qty": qty,
+                "price": price,
+                "margin": margin,
+                "traffic_source": row.get("traffic_source") or "Direct / Unknown",
+            }
         )
 
     ref_date = reference_date or max_order_date or date.today()
@@ -618,6 +713,9 @@ def build_graph_payload(
             first_order_sku_outcomes[fsku]["total_ltv"] += total_spend
 
         segment = "vip_repeat" if order_count >= 3 else ("repeat" if order_count == 2 else "one_and_done")
+        first_channel = ordered[0][1][0].get("traffic_source") or "Direct / Unknown"
+        cm = cust_meta[cid]
+        avg_discount = round(sum(cm["discounts"]) / len(cm["discounts"]), 1) if cm["discounts"] else 0.0
         customer_nodes[cid] = {
             "key": f"{store_id}:{cid}",
             "store_id": store_id,
@@ -631,6 +729,10 @@ def build_graph_payload(
             "first_order_sku": primary_first_sku,
             "segment": segment,
             "days_since_last_order": max(0, (ref_date - last_date).days),
+            "traffic_source": first_channel,
+            "avg_discount_pct": avg_discount,
+            "customer_country": cm["country"],
+            "return_count": cm["returns"],
         }
 
         for idx in range(order_count - 1):
@@ -662,12 +764,53 @@ def build_graph_payload(
                         st["downstream_margin"] = round(st["downstream_margin"] + vals["margin"], 2)
                         st["days"].append(gap_days)
 
+    for cid, cm in cust_meta.items():
+        if cid in customer_nodes:
+            continue
+        fdate = cm["first_date"] or ref_date
+        ldate = cm["last_date"] or ref_date
+        avg_discount = round(sum(cm["discounts"]) / len(cm["discounts"]), 1) if cm["discounts"] else 0.0
+        customer_nodes[cid] = {
+            "key": f"{store_id}:{cid}",
+            "store_id": store_id,
+            "customer_id": cid,
+            "first_order_date": fdate.isoformat(),
+            "last_order_date": ldate.isoformat(),
+            "order_count": 0,
+            "total_spend": 0.0,
+            "total_margin": 0.0,
+            "avg_order_value": 0.0,
+            "first_order_sku": cm["first_sku"],
+            "segment": "returned_only",
+            "days_since_last_order": max(0, (ref_date - ldate).days),
+            "traffic_source": cm["first_channel"] or "Direct / Unknown",
+            "avg_discount_pct": avg_discount,
+            "customer_country": cm["country"],
+            "return_count": cm["returns"],
+        }
+
+    for sku, p in products.items():
+        pq = prod_quality[sku]
+        total_lines = pq["total_lines"]
+        ret_count = pq["returns"]
+        ret_rate = round(ret_count / total_lines, 4) if total_lines > 0 else 0.0
+        ratings = pq["ratings"]
+        avg_rating = round(sum(ratings) / len(ratings), 2) if ratings else None
+        p["return_count"] = ret_count
+        p["return_rate"] = ret_rate
+        p["avg_rating"] = avg_rating
+        p["rating_count"] = len(ratings)
+        p["inventory_qty"] = pq["inventory_qty"]
+        p["toxic_warning"] = bool(ret_rate >= 0.15 or (avg_rating is not None and avg_rating < 3.0))
+
     followed_rows: list[dict[str, Any]] = []
     for (later_sku, earlier_sku), st in followed_stats.items():
         days_list = st["days"]
         avg_days = round(sum(days_list) / len(days_list), 1)
         med_days = round(float(statistics.median(days_list)), 1)
-        ltv_weight = round(st["transitions"] + (st["downstream_margin"] / 50.0), 4)
+        earlier_ret = products.get(earlier_sku, {}).get("return_rate", 0.0)
+        quality_factor = max(0.25, 1.0 - earlier_ret)
+        ltv_weight = round((st["transitions"] + (st["downstream_margin"] / 50.0)) * quality_factor, 4)
         followed_rows.append(
             {
                 "later": later_sku,
@@ -727,6 +870,60 @@ def build_graph_payload(
         {"a": a, "b": b, "count": count} for (a, b), count in co_purchased.items()
     ]
 
+    rb_rows = [
+        {"sku": sku, "cid": cid, "returns": stats["returns"], "total_qty": stats["total_qty"]}
+        for (sku, cid), stats in returned_by.items()
+    ]
+
+    channel_agg: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {
+            "customers": 0,
+            "vip_count": 0,
+            "repeat_count": 0,
+            "one_and_done_count": 0,
+            "total_revenue": 0.0,
+            "discounts": [],
+            "returns": 0,
+        }
+    )
+    for cust in customer_nodes.values():
+        ch = channel_agg[cust["traffic_source"]]
+        ch["customers"] += 1
+        if cust["segment"] == "vip_repeat":
+            ch["vip_count"] += 1
+        elif cust["segment"] == "repeat":
+            ch["repeat_count"] += 1
+        else:
+            ch["one_and_done_count"] += 1
+        ch["total_revenue"] += cust["total_spend"]
+        ch["discounts"].append(cust["avg_discount_pct"])
+        ch["returns"] += cust["return_count"]
+
+    channel_rows = []
+    for ch_name, ch in channel_agg.items():
+        n = ch["customers"]
+        vip_rate = round(ch["vip_count"] / n, 4) if n > 0 else 0.0
+        repeat_rate = round((ch["vip_count"] + ch["repeat_count"]) / n, 4) if n > 0 else 0.0
+        avg_ltv = round(ch["total_revenue"] / n, 2) if n > 0 else 0.0
+        avg_disc = round(sum(ch["discounts"]) / len(ch["discounts"]), 1) if ch["discounts"] else 0.0
+        channel_rows.append(
+            {
+                "key": f"{store_id}:{ch_name}",
+                "store_id": store_id,
+                "name": ch_name,
+                "customers": n,
+                "vip_count": ch["vip_count"],
+                "repeat_count": ch["repeat_count"],
+                "one_and_done_count": ch["one_and_done_count"],
+                "vip_rate": vip_rate,
+                "repeat_rate": repeat_rate,
+                "avg_ltv": avg_ltv,
+                "total_revenue": round(ch["total_revenue"], 2),
+                "avg_discount_pct": avg_disc,
+                "returns": ch["returns"],
+            }
+        )
+
     return {
         "store_id": store_id,
         "reference_date": ref_date.isoformat(),
@@ -734,9 +931,11 @@ def build_graph_payload(
         "customers": customer_nodes,
         "customer_sku_map": dict(customer_sku_map),
         "purchased_by": pb_rows,
+        "returned_by": rb_rows,
         "co_purchased": cp_rows,
         "followed_from": followed_rows,
         "reorders": reorder_rows,
+        "channels": channel_rows,
     }
 
 
@@ -836,6 +1035,113 @@ def _detect_communities(
     return {u: remap[c] for u, c in comm.items()}
 
 
+def _betweenness_centrality(
+    nodes: list[str],
+    edges: list[tuple[str, str]],
+) -> dict[str, float]:
+    """Compute normalized undirected Betweenness Centrality using Brandes' algorithm."""
+    n = len(nodes)
+    if n < 3:
+        return {u: 0.0 for u in nodes}
+
+    adj: dict[str, set[str]] = {u: set() for u in nodes}
+    for u, v in edges:
+        if u != v and u in adj and v in adj:
+            adj[u].add(v)
+            adj[v].add(u)
+
+    cb = {u: 0.0 for u in nodes}
+    for s in nodes:
+        stack: list[str] = []
+        pred: dict[str, list[str]] = {w: [] for w in nodes}
+        sigma: dict[str, float] = {w: 0.0 for w in nodes}
+        sigma[s] = 1.0
+        dist: dict[str, int] = {w: -1 for w in nodes}
+        dist[s] = 0
+        q: deque[str] = deque([s])
+
+        while q:
+            v = q.popleft()
+            stack.append(v)
+            for w in adj[v]:
+                if dist[w] < 0:
+                    q.append(w)
+                    dist[w] = dist[v] + 1
+                if dist[w] == dist[v] + 1:
+                    sigma[w] += sigma[v]
+                    pred[w].append(v)
+
+        delta: dict[str, float] = {w: 0.0 for w in nodes}
+        while stack:
+            w = stack.pop()
+            for v in pred[w]:
+                if sigma[w] > 0:
+                    delta[v] += (sigma[v] / sigma[w]) * (1.0 + delta[w])
+            if w != s:
+                cb[w] += delta[w]
+
+    norm = (n - 1) * (n - 2)
+    return {u: round(cb[u] / norm, 4) if norm > 0 else 0.0 for u in nodes}
+
+
+def _score_future_vips(
+    customers: dict[str, dict[str, Any]],
+    customer_sku_map: dict[str, list[str]],
+    products: dict[str, dict[str, Any]],
+) -> None:
+    """Score 1-order customers by structural similarity to VIP repeat buyers."""
+    vip_profiles: list[set[str]] = []
+    for cid, cust in customers.items():
+        if cust["segment"] == "vip_repeat":
+            traits = {f"sku:{s}" for s in customer_sku_map.get(cid, [])}
+            traits.add(f"ch:{cust.get('traffic_source', 'Direct / Unknown')}")
+            vip_profiles.append(traits)
+
+    top_gateway_score = max(
+        (p.get("gateway_score", 0.0) for p in products.values()),
+        default=0.0,
+    )
+
+    for cid, cust in customers.items():
+        if cust["segment"] != "one_and_done":
+            cust["future_vip_score"] = 1.0 if cust["segment"] == "vip_repeat" else 0.5
+            cust["future_vip_reason"] = cust["segment"]
+            continue
+
+        if not vip_profiles:
+            fsku = cust["first_order_sku"]
+            g_ratio = (
+                products.get(fsku, {}).get("gateway_score", 0.0) / top_gateway_score
+                if top_gateway_score > 0
+                else 0.0
+            )
+            cust["future_vip_score"] = round(g_ratio * 0.85, 4)
+            cust["future_vip_reason"] = f"Bought gateway SKU {fsku}"
+            continue
+
+        traits = {f"sku:{s}" for s in customer_sku_map.get(cid, [])}
+        traits.add(f"ch:{cust.get('traffic_source', 'Direct / Unknown')}")
+        sims = []
+        for vp in vip_profiles:
+            union = len(traits | vp)
+            if union > 0:
+                sims.append(len(traits & vp) / union)
+        sims.sort(reverse=True)
+        top_sim = sum(sims[:5]) / len(sims[:5]) if sims else 0.0
+
+        fsku = cust["first_order_sku"]
+        g_bonus = (
+            (products.get(fsku, {}).get("gateway_score", 0.0) / top_gateway_score) * 0.25
+            if top_gateway_score > 0
+            else 0.0
+        )
+        score = round(min(0.99, top_sim * 0.75 + g_bonus), 4)
+        cust["future_vip_score"] = score
+        cust["future_vip_reason"] = (
+            f"Matches VIP pattern ({fsku} via {cust.get('traffic_source', 'Direct')})"
+        )
+
+
 def compute_local_graph_analytics(
     payload: dict[str, Any],
     similarity_cutoff: float = 0.15,
@@ -888,10 +1194,26 @@ def compute_local_graph_analytics(
     first_order_scores = _article_rank(skus, first_order_edges)
     clusters = _detect_communities(skus, undirected_sim)
 
+    bridge_edges = [(u, v) for (u, v, _) in undirected_sim] + [
+        (f["earlier"], f["later"]) for f in followed_from
+    ]
+    bridge_scores = _betweenness_centrality(skus, bridge_edges)
+
+    cross_neighbors: dict[str, set[int]] = defaultdict(set)
+    for u, v in bridge_edges:
+        cu = clusters.get(u)
+        cv = clusters.get(v)
+        if cu is not None and cv is not None and cu != cv:
+            cross_neighbors[u].add(cv)
+            cross_neighbors[v].add(cu)
+
     for sku, p in products.items():
         p["gateway_score"] = gateway_scores.get(sku, 0.0)
         p["first_order_gateway_score"] = first_order_scores.get(sku, 0.0)
         p["persona_cluster"] = clusters.get(sku, 0)
+        p["bridge_score"] = bridge_scores.get(sku, 0.0)
+        p["cross_persona_links"] = len(cross_neighbors.get(sku, set()))
+        p["is_bridge_sku"] = bool(p["bridge_score"] > 0 and p["cross_persona_links"] > 0)
 
     followup_days_by_sku: dict[str, list[float]] = defaultdict(list)
     for f in followed_from:
@@ -924,6 +1246,7 @@ def compute_local_graph_analytics(
         else:
             cust["churn_risk"] = "low"
 
+    _score_future_vips(customers, customer_sku_map, products)
     payload["similar_bundles"] = similar_edges
     return payload
 
@@ -972,7 +1295,13 @@ def load_store_order_lines(driver: Any, store_id: str) -> list[dict[str, Any]]:
             o.price AS price,
             o.cost AS cost,
             coalesce(o.cost_estimated, true) AS cost_estimated,
-            o.qty AS qty
+            o.qty AS qty,
+            coalesce(o.is_returned, false) AS is_returned,
+            coalesce(o.traffic_source, 'Direct / Unknown') AS traffic_source,
+            coalesce(o.discount_percent, 0.0) AS discount_percent,
+            o.rating AS rating,
+            o.inventory_qty AS inventory_qty,
+            coalesce(o.customer_country, '') AS customer_country
         """,
         store_id=store_id,
     )
@@ -1035,11 +1364,14 @@ def write_store_graph_to_neo4j(
     driver.execute_query(
         "CREATE CONSTRAINT order_line_key IF NOT EXISTS FOR (o:OrderLine) REQUIRE o.key IS UNIQUE"
     )
+    driver.execute_query(
+        "CREATE CONSTRAINT channel_key IF NOT EXISTS FOR (ch:Channel) REQUIRE ch.key IS UNIQUE"
+    )
 
     driver.execute_query(
         """
         MATCH (n)
-        WHERE (n:Product OR n:Customer OR n:OrderLine)
+        WHERE (n:Product OR n:Customer OR n:OrderLine OR n:Channel)
           AND (n.store_id = $store_id OR (n.store_id IS NULL AND $store_id = 'default'))
         DETACH DELETE n
         """,
@@ -1069,7 +1401,13 @@ def write_store_graph_to_neo4j(
                 o.price = row.price,
                 o.cost = row.cost,
                 o.cost_estimated = row.cost_estimated,
-                o.qty = row.qty
+                o.qty = row.qty,
+                o.is_returned = coalesce(row.is_returned, false),
+                o.traffic_source = coalesce(row.traffic_source, 'Direct / Unknown'),
+                o.discount_percent = coalesce(row.discount_percent, 0.0),
+                o.rating = row.rating,
+                o.inventory_qty = row.inventory_qty,
+                o.customer_country = coalesce(row.customer_country, '')
             """,
             rows=ledger_rows,
         )
@@ -1096,9 +1434,18 @@ def write_store_graph_to_neo4j(
             p.reorder_customers = row.reorder_customers,
             p.avg_reorder_days = row.avg_reorder_days,
             p.median_reorder_days = row.median_reorder_days,
+            p.return_count = row.return_count,
+            p.return_rate = row.return_rate,
+            p.avg_rating = row.avg_rating,
+            p.rating_count = row.rating_count,
+            p.inventory_qty = row.inventory_qty,
+            p.toxic_warning = row.toxic_warning,
             p.gateway_score = row.gateway_score,
             p.first_order_gateway_score = row.first_order_gateway_score,
-            p.persona_cluster = row.persona_cluster
+            p.persona_cluster = row.persona_cluster,
+            p.bridge_score = row.bridge_score,
+            p.cross_persona_links = row.cross_persona_links,
+            p.is_bridge_sku = row.is_bridge_sku
         """,
         rows=product_rows,
     )
@@ -1121,10 +1468,67 @@ def write_store_graph_to_neo4j(
             c.days_since_last_order = row.days_since_last_order,
             c.expected_reorder_days = row.expected_reorder_days,
             c.churn_risk = row.churn_risk,
-            c.persona_cluster = row.persona_cluster
+            c.persona_cluster = row.persona_cluster,
+            c.traffic_source = row.traffic_source,
+            c.avg_discount_pct = row.avg_discount_pct,
+            c.customer_country = row.customer_country,
+            c.return_count = row.return_count,
+            c.future_vip_score = row.future_vip_score,
+            c.future_vip_reason = row.future_vip_reason
         """,
         rows=customer_rows,
     )
+
+    channel_rows = payload.get("channels", [])
+    if channel_rows:
+        driver.execute_query(
+            """
+            UNWIND $rows AS row
+            MERGE (ch:Channel {key: row.key})
+            SET ch.store_id = row.store_id,
+                ch.name = row.name,
+                ch.customers = row.customers,
+                ch.vip_count = row.vip_count,
+                ch.repeat_count = row.repeat_count,
+                ch.one_and_done_count = row.one_and_done_count,
+                ch.vip_rate = row.vip_rate,
+                ch.repeat_rate = row.repeat_rate,
+                ch.avg_ltv = row.avg_ltv,
+                ch.total_revenue = row.total_revenue,
+                ch.avg_discount_pct = row.avg_discount_pct,
+                ch.returns = row.returns
+            """,
+            rows=channel_rows,
+        )
+        acq_rows = [
+            {"ckey": c["key"], "chkey": f"{store_id}:{c['traffic_source']}"}
+            for c in customer_rows
+        ]
+        if acq_rows:
+            driver.execute_query(
+                """
+                UNWIND $rows AS row
+                MATCH (c:Customer {key: row.ckey}), (ch:Channel {key: row.chkey})
+                MERGE (c)-[:ACQUIRED_VIA]->(ch)
+                """,
+                rows=acq_rows,
+            )
+
+    ret_rows = [
+        {"pkey": f"{store_id}:{r['sku']}", "ckey": f"{store_id}:{r['cid']}", **r}
+        for r in payload.get("returned_by", [])
+    ]
+    if ret_rows:
+        driver.execute_query(
+            """
+            UNWIND $rows AS row
+            MATCH (p:Product {key: row.pkey}), (c:Customer {key: row.ckey})
+            MERGE (c)-[r:RETURNED]->(p)
+            SET r.returns = row.returns,
+                r.total_qty = row.total_qty
+            """,
+            rows=ret_rows,
+        )
 
     pb_rows = [
         {"pkey": f"{store_id}:{r['sku']}", "ckey": f"{store_id}:{r['cid']}", **r}

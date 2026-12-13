@@ -1,567 +1,576 @@
-order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty
-ORD-1001,CUST-0001,2026-04-05,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1001,CUST-0001,2026-04-05,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1002,CUST-0002,2026-01-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1002,CUST-0002,2026-01-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1003,CUST-0002,2026-02-13,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1004,CUST-0003,2026-02-13,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1004,CUST-0003,2026-02-13,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1005,CUST-0003,2026-03-14,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1005,CUST-0003,2026-03-14,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1006,CUST-0003,2026-04-13,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1007,CUST-0004,2026-01-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1008,CUST-0004,2026-02-20,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1009,CUST-0004,2026-03-15,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1010,CUST-0005,2026-03-10,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1010,CUST-0005,2026-03-10,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1011,CUST-0005,2026-04-19,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1012,CUST-0005,2026-05-08,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1013,CUST-0006,2026-03-05,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1014,CUST-0007,2026-03-13,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1015,CUST-0008,2026-01-18,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1015,CUST-0008,2026-01-18,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1016,CUST-0008,2026-02-10,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1016,CUST-0008,2026-02-10,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1017,CUST-0009,2026-01-15,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1018,CUST-0009,2026-02-22,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1019,CUST-0009,2026-04-04,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1020,CUST-0010,2026-03-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1020,CUST-0010,2026-03-06,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1021,CUST-0010,2026-04-09,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1021,CUST-0010,2026-04-09,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1021,CUST-0010,2026-04-09,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1022,CUST-0010,2026-04-28,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2
-ORD-1022,CUST-0010,2026-04-28,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1023,CUST-0011,2026-03-12,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1024,CUST-0011,2026-04-05,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1024,CUST-0011,2026-04-05,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1025,CUST-0011,2026-05-09,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1026,CUST-0012,2026-01-10,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1026,CUST-0012,2026-01-10,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1027,CUST-0013,2026-03-27,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1028,CUST-0014,2026-04-11,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1029,CUST-0014,2026-05-20,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1030,CUST-0015,2026-02-21,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1031,CUST-0016,2026-01-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1032,CUST-0016,2026-02-07,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1032,CUST-0016,2026-02-07,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1033,CUST-0017,2026-01-28,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2
-ORD-1034,CUST-0017,2026-02-23,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1034,CUST-0017,2026-02-23,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1035,CUST-0018,2026-02-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1035,CUST-0018,2026-02-07,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1036,CUST-0019,2026-04-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1036,CUST-0019,2026-04-20,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1037,CUST-0019,2026-05-10,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1038,CUST-0020,2026-01-11,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1039,CUST-0021,2026-02-10,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1040,CUST-0021,2026-03-09,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1040,CUST-0021,2026-03-09,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1040,CUST-0021,2026-03-09,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1041,CUST-0021,2026-03-29,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2
-ORD-1041,CUST-0021,2026-03-29,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1041,CUST-0021,2026-03-29,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1042,CUST-0022,2026-03-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1043,CUST-0022,2026-04-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1043,CUST-0022,2026-04-16,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1044,CUST-0023,2026-02-02,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1044,CUST-0023,2026-02-02,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1045,CUST-0023,2026-03-02,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1045,CUST-0023,2026-03-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1045,CUST-0023,2026-03-02,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1046,CUST-0024,2026-04-17,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1047,CUST-0024,2026-05-06,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1048,CUST-0025,2026-04-24,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1049,CUST-0025,2026-05-17,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2
-ORD-1049,CUST-0025,2026-05-17,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1049,CUST-0025,2026-05-17,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1050,CUST-0025,2026-06-25,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1050,CUST-0025,2026-06-25,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1050,CUST-0025,2026-06-25,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1051,CUST-0026,2026-04-12,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1051,CUST-0026,2026-04-12,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1052,CUST-0026,2026-05-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,2
-ORD-1052,CUST-0026,2026-05-02,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1053,CUST-0027,2026-02-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1054,CUST-0027,2026-02-24,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1055,CUST-0027,2026-03-30,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1055,CUST-0027,2026-03-30,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1056,CUST-0027,2026-05-04,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1056,CUST-0027,2026-05-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1057,CUST-0028,2026-02-08,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1058,CUST-0028,2026-03-20,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1058,CUST-0028,2026-03-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1059,CUST-0028,2026-04-16,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1060,CUST-0029,2026-02-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1060,CUST-0029,2026-02-26,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1061,CUST-0029,2026-04-08,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1062,CUST-0030,2026-01-29,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1062,CUST-0030,2026-01-29,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1063,CUST-0030,2026-03-12,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1064,CUST-0030,2026-04-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1064,CUST-0030,2026-04-11,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1065,CUST-0031,2026-04-13,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1065,CUST-0031,2026-04-13,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1066,CUST-0032,2026-03-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1067,CUST-0032,2026-04-19,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1067,CUST-0032,2026-04-19,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1068,CUST-0032,2026-05-31,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1069,CUST-0033,2026-02-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1070,CUST-0034,2026-02-19,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1071,CUST-0035,2026-02-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1072,CUST-0035,2026-04-06,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1073,CUST-0036,2026-02-19,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1074,CUST-0036,2026-04-03,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1075,CUST-0037,2026-03-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1076,CUST-0037,2026-04-28,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1076,CUST-0037,2026-04-28,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1077,CUST-0038,2026-02-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1077,CUST-0038,2026-02-03,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2
-ORD-1078,CUST-0039,2026-01-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1079,CUST-0039,2026-02-09,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1080,CUST-0040,2026-03-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1080,CUST-0040,2026-03-21,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1081,CUST-0040,2026-04-30,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1081,CUST-0040,2026-04-30,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1082,CUST-0040,2026-06-05,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1083,CUST-0041,2026-03-30,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1084,CUST-0042,2026-03-14,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1085,CUST-0042,2026-04-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1085,CUST-0042,2026-04-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1086,CUST-0042,2026-05-11,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1086,CUST-0042,2026-05-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1087,CUST-0043,2026-03-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1088,CUST-0043,2026-04-15,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1089,CUST-0043,2026-05-21,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1090,CUST-0044,2026-02-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1091,CUST-0044,2026-03-01,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1091,CUST-0044,2026-03-01,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1092,CUST-0045,2026-04-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1093,CUST-0045,2026-05-07,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1094,CUST-0046,2026-03-31,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1095,CUST-0046,2026-05-11,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1096,CUST-0047,2026-02-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1097,CUST-0047,2026-03-04,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1097,CUST-0047,2026-03-04,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1098,CUST-0047,2026-03-30,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1099,CUST-0048,2026-01-02,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1100,CUST-0049,2026-04-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1101,CUST-0049,2026-05-11,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1101,CUST-0049,2026-05-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1101,CUST-0049,2026-05-11,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1102,CUST-0050,2026-03-08,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1103,CUST-0051,2026-03-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1104,CUST-0051,2026-05-02,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1104,CUST-0051,2026-05-02,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1105,CUST-0052,2026-03-18,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1105,CUST-0052,2026-03-18,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1106,CUST-0052,2026-04-19,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1107,CUST-0053,2026-03-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1107,CUST-0053,2026-03-11,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1108,CUST-0053,2026-04-03,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1108,CUST-0053,2026-04-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1109,CUST-0054,2026-02-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1109,CUST-0054,2026-02-26,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1110,CUST-0054,2026-03-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1111,CUST-0055,2026-03-25,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1112,CUST-0055,2026-04-25,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1113,CUST-0056,2026-01-21,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1114,CUST-0057,2026-01-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1115,CUST-0058,2026-01-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1116,CUST-0058,2026-01-25,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1117,CUST-0058,2026-02-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1118,CUST-0059,2026-03-19,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1119,CUST-0059,2026-04-19,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1120,CUST-0059,2026-06-02,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1121,CUST-0059,2026-07-05,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1121,CUST-0059,2026-07-05,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1122,CUST-0060,2026-04-12,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1123,CUST-0060,2026-05-26,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1124,CUST-0061,2026-03-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1125,CUST-0061,2026-04-04,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1125,CUST-0061,2026-04-04,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1126,CUST-0062,2026-04-27,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1127,CUST-0062,2026-06-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1127,CUST-0062,2026-06-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1128,CUST-0063,2026-04-27,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1129,CUST-0064,2026-04-11,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1130,CUST-0065,2026-04-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1131,CUST-0065,2026-06-01,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1132,CUST-0065,2026-06-28,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1132,CUST-0065,2026-06-28,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1132,CUST-0065,2026-06-28,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1133,CUST-0065,2026-07-25,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1133,CUST-0065,2026-07-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1134,CUST-0066,2026-04-12,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1134,CUST-0066,2026-04-12,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1135,CUST-0066,2026-05-18,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1136,CUST-0067,2026-03-28,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1136,CUST-0067,2026-03-28,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1137,CUST-0067,2026-04-28,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1138,CUST-0067,2026-05-31,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1139,CUST-0067,2026-06-27,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1140,CUST-0068,2026-04-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1141,CUST-0068,2026-05-19,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1141,CUST-0068,2026-05-19,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1142,CUST-0068,2026-06-27,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1143,CUST-0068,2026-07-24,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1143,CUST-0068,2026-07-24,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1143,CUST-0068,2026-07-24,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1144,CUST-0069,2026-02-16,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1145,CUST-0069,2026-03-14,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1145,CUST-0069,2026-03-14,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2
-ORD-1146,CUST-0069,2026-04-05,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1147,CUST-0069,2026-05-20,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1147,CUST-0069,2026-05-20,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1148,CUST-0070,2026-02-18,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1148,CUST-0070,2026-02-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1149,CUST-0070,2026-03-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1150,CUST-0071,2026-01-15,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1151,CUST-0071,2026-02-17,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1152,CUST-0071,2026-03-28,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1152,CUST-0071,2026-03-28,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1153,CUST-0072,2026-05-01,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1154,CUST-0072,2026-06-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,2
-ORD-1154,CUST-0072,2026-06-02,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1155,CUST-0072,2026-06-21,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1156,CUST-0073,2026-03-23,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1156,CUST-0073,2026-03-23,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1157,CUST-0074,2026-04-08,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1158,CUST-0075,2026-04-11,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2
-ORD-1159,CUST-0075,2026-05-03,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1159,CUST-0075,2026-05-03,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1160,CUST-0075,2026-06-08,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1161,CUST-0076,2026-02-27,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1162,CUST-0077,2026-01-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1163,CUST-0077,2026-02-02,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1163,CUST-0077,2026-02-02,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1164,CUST-0077,2026-03-14,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1164,CUST-0077,2026-03-14,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1165,CUST-0077,2026-04-19,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1166,CUST-0078,2026-04-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1167,CUST-0078,2026-05-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1168,CUST-0079,2026-04-04,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1169,CUST-0079,2026-05-03,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1169,CUST-0079,2026-05-03,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1169,CUST-0079,2026-05-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1169,CUST-0079,2026-05-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1170,CUST-0080,2026-01-16,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1171,CUST-0080,2026-02-16,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1171,CUST-0080,2026-02-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1172,CUST-0081,2026-01-29,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1173,CUST-0081,2026-03-12,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1174,CUST-0081,2026-04-25,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1174,CUST-0081,2026-04-25,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1175,CUST-0082,2026-02-09,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1175,CUST-0082,2026-02-09,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1176,CUST-0082,2026-03-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1176,CUST-0082,2026-03-03,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1177,CUST-0082,2026-04-01,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1178,CUST-0083,2026-03-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1178,CUST-0083,2026-03-21,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1179,CUST-0084,2026-04-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1180,CUST-0084,2026-05-16,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1181,CUST-0085,2026-02-08,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1182,CUST-0086,2026-02-25,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1183,CUST-0086,2026-03-31,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1183,CUST-0086,2026-03-31,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1184,CUST-0087,2026-02-21,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1185,CUST-0087,2026-03-11,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1185,CUST-0087,2026-03-11,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1186,CUST-0088,2026-03-09,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1187,CUST-0088,2026-04-03,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1187,CUST-0088,2026-04-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1188,CUST-0089,2026-03-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1188,CUST-0089,2026-03-24,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1189,CUST-0089,2026-05-05,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1189,CUST-0089,2026-05-05,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1190,CUST-0089,2026-06-10,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1191,CUST-0089,2026-07-18,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1191,CUST-0089,2026-07-18,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1192,CUST-0090,2026-03-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1192,CUST-0090,2026-03-01,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1193,CUST-0091,2026-03-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1194,CUST-0091,2026-04-16,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1194,CUST-0091,2026-04-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1195,CUST-0091,2026-05-05,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1195,CUST-0091,2026-05-05,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1196,CUST-0092,2026-03-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1197,CUST-0092,2026-04-20,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1197,CUST-0092,2026-04-20,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1197,CUST-0092,2026-04-20,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1198,CUST-0093,2026-03-19,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1198,CUST-0093,2026-03-19,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1199,CUST-0093,2026-04-26,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1199,CUST-0093,2026-04-26,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1200,CUST-0093,2026-06-09,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1201,CUST-0093,2026-07-08,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1202,CUST-0094,2026-04-19,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1203,CUST-0095,2026-01-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1204,CUST-0095,2026-03-04,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1204,CUST-0095,2026-03-04,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1205,CUST-0096,2026-01-30,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1206,CUST-0096,2026-03-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1206,CUST-0096,2026-03-04,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1207,CUST-0096,2026-04-15,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1208,CUST-0097,2026-03-03,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1209,CUST-0098,2026-01-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1210,CUST-0099,2026-01-29,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1211,CUST-0099,2026-02-28,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1211,CUST-0099,2026-02-28,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1212,CUST-0099,2026-04-13,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1212,CUST-0099,2026-04-13,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1212,CUST-0099,2026-04-13,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1213,CUST-0099,2026-05-16,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1213,CUST-0099,2026-05-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1214,CUST-0100,2026-01-15,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1214,CUST-0100,2026-01-15,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1215,CUST-0100,2026-02-27,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1215,CUST-0100,2026-02-27,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1216,CUST-0101,2026-02-24,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1217,CUST-0102,2026-03-09,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1218,CUST-0102,2026-04-21,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1218,CUST-0102,2026-04-21,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1219,CUST-0102,2026-05-17,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1220,CUST-0103,2026-04-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1220,CUST-0103,2026-04-05,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1221,CUST-0103,2026-04-28,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1221,CUST-0103,2026-04-28,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1222,CUST-0103,2026-06-07,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1222,CUST-0103,2026-06-07,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1222,CUST-0103,2026-06-07,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1223,CUST-0104,2026-01-05,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1223,CUST-0104,2026-01-05,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1224,CUST-0104,2026-02-12,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1225,CUST-0105,2026-01-24,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1226,CUST-0105,2026-02-27,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2
-ORD-1226,CUST-0105,2026-02-27,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1227,CUST-0106,2026-02-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1228,CUST-0107,2026-02-14,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1229,CUST-0107,2026-03-23,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1229,CUST-0107,2026-03-23,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1230,CUST-0107,2026-04-21,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1231,CUST-0108,2026-01-09,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1232,CUST-0109,2026-03-28,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1233,CUST-0109,2026-04-17,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1234,CUST-0109,2026-05-08,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1235,CUST-0110,2026-01-28,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,2
-ORD-1236,CUST-0110,2026-02-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1237,CUST-0110,2026-03-25,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1237,CUST-0110,2026-03-25,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1238,CUST-0111,2026-04-29,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1238,CUST-0111,2026-04-29,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1239,CUST-0111,2026-05-23,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2
-ORD-1239,CUST-0111,2026-05-23,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1239,CUST-0111,2026-05-23,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1240,CUST-0111,2026-06-12,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1241,CUST-0112,2026-03-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1242,CUST-0112,2026-04-15,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1242,CUST-0112,2026-04-15,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1243,CUST-0112,2026-05-07,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1244,CUST-0112,2026-06-10,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1245,CUST-0113,2026-03-10,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1246,CUST-0113,2026-04-15,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1247,CUST-0114,2026-01-04,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1248,CUST-0114,2026-01-30,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1248,CUST-0114,2026-01-30,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1249,CUST-0114,2026-02-26,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1250,CUST-0115,2026-03-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1251,CUST-0115,2026-04-10,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1252,CUST-0116,2026-03-01,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1253,CUST-0116,2026-03-20,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2
-ORD-1254,CUST-0117,2026-04-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1255,CUST-0117,2026-05-07,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1255,CUST-0117,2026-05-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1256,CUST-0117,2026-05-31,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1256,CUST-0117,2026-05-31,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1257,CUST-0117,2026-06-27,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1258,CUST-0118,2026-02-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1259,CUST-0118,2026-03-20,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1260,CUST-0119,2026-01-13,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1261,CUST-0120,2026-03-07,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1261,CUST-0120,2026-03-07,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1262,CUST-0121,2026-03-19,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1263,CUST-0121,2026-04-11,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1264,CUST-0122,2026-04-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1265,CUST-0122,2026-04-29,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1266,CUST-0123,2026-03-02,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2
-ORD-1267,CUST-0124,2026-01-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1267,CUST-0124,2026-01-07,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1268,CUST-0125,2026-01-15,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1269,CUST-0125,2026-02-15,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1270,CUST-0125,2026-04-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1270,CUST-0125,2026-04-01,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1271,CUST-0125,2026-05-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1272,CUST-0126,2026-04-13,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1273,CUST-0126,2026-05-08,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1274,CUST-0126,2026-06-04,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2
-ORD-1274,CUST-0126,2026-06-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1275,CUST-0127,2026-03-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1276,CUST-0127,2026-04-22,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1276,CUST-0127,2026-04-22,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1277,CUST-0128,2026-01-26,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1278,CUST-0128,2026-02-17,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1279,CUST-0129,2026-01-30,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1280,CUST-0130,2026-01-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1281,CUST-0130,2026-02-03,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1282,CUST-0130,2026-02-22,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1282,CUST-0130,2026-02-22,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2
-ORD-1283,CUST-0131,2026-01-23,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1284,CUST-0131,2026-02-25,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1284,CUST-0131,2026-02-25,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1285,CUST-0131,2026-03-25,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1286,CUST-0131,2026-05-09,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1286,CUST-0131,2026-05-09,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1287,CUST-0132,2026-02-13,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1288,CUST-0133,2026-03-27,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1289,CUST-0134,2026-01-31,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1290,CUST-0134,2026-03-08,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1290,CUST-0134,2026-03-08,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1291,CUST-0135,2026-03-06,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1292,CUST-0135,2026-04-02,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1292,CUST-0135,2026-04-02,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1293,CUST-0136,2026-04-27,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1294,CUST-0136,2026-05-21,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1294,CUST-0136,2026-05-21,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1295,CUST-0136,2026-06-09,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1295,CUST-0136,2026-06-09,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1295,CUST-0136,2026-06-09,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2
-ORD-1295,CUST-0136,2026-06-09,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1296,CUST-0137,2026-02-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1296,CUST-0137,2026-02-23,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1297,CUST-0138,2026-01-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1298,CUST-0138,2026-01-30,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1298,CUST-0138,2026-01-30,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1299,CUST-0139,2026-03-24,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1300,CUST-0139,2026-05-08,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1300,CUST-0139,2026-05-08,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1301,CUST-0139,2026-06-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1302,CUST-0139,2026-07-17,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1302,CUST-0139,2026-07-17,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1303,CUST-0140,2026-01-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1304,CUST-0140,2026-02-10,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2
-ORD-1305,CUST-0141,2026-03-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1306,CUST-0142,2026-02-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1307,CUST-0142,2026-04-04,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1308,CUST-0142,2026-05-10,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2
-ORD-1309,CUST-0143,2026-02-08,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1310,CUST-0144,2026-02-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2
-ORD-1310,CUST-0144,2026-02-24,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1311,CUST-0144,2026-04-08,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1312,CUST-0144,2026-05-20,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1313,CUST-0145,2026-03-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1314,CUST-0145,2026-04-12,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1314,CUST-0145,2026-04-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1315,CUST-0145,2026-05-23,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1315,CUST-0145,2026-05-23,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1316,CUST-0145,2026-07-05,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1317,CUST-0146,2026-04-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1318,CUST-0146,2026-04-30,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1319,CUST-0146,2026-05-27,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1320,CUST-0146,2026-06-29,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1321,CUST-0147,2026-04-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1321,CUST-0147,2026-04-21,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1322,CUST-0148,2026-01-26,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1323,CUST-0148,2026-02-28,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,2
-ORD-1324,CUST-0149,2026-01-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1325,CUST-0149,2026-02-26,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1326,CUST-0150,2026-03-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1326,CUST-0150,2026-03-27,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1327,CUST-0150,2026-05-06,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1328,CUST-0150,2026-06-14,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1328,CUST-0150,2026-06-14,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1328,CUST-0150,2026-06-14,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1328,CUST-0150,2026-06-14,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1329,CUST-0150,2026-07-24,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1329,CUST-0150,2026-07-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1330,CUST-0151,2026-02-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1331,CUST-0151,2026-03-17,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1331,CUST-0151,2026-03-17,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1332,CUST-0152,2026-02-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1333,CUST-0153,2026-04-19,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1334,CUST-0154,2026-04-28,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1334,CUST-0154,2026-04-28,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1335,CUST-0154,2026-06-06,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1335,CUST-0154,2026-06-06,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1335,CUST-0154,2026-06-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1335,CUST-0154,2026-06-06,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1336,CUST-0154,2026-06-26,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1337,CUST-0154,2026-07-31,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1338,CUST-0155,2026-02-25,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1338,CUST-0155,2026-02-25,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1339,CUST-0156,2026-02-27,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1340,CUST-0156,2026-03-30,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1340,CUST-0156,2026-03-30,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1341,CUST-0156,2026-04-21,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1341,CUST-0156,2026-04-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1342,CUST-0157,2026-02-04,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1342,CUST-0157,2026-02-04,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1343,CUST-0157,2026-03-07,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1343,CUST-0157,2026-03-07,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1344,CUST-0158,2026-04-10,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2
-ORD-1345,CUST-0158,2026-05-05,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1346,CUST-0159,2026-01-22,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1347,CUST-0160,2026-02-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1348,CUST-0160,2026-03-05,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1348,CUST-0160,2026-03-05,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1349,CUST-0161,2026-04-15,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1350,CUST-0161,2026-05-25,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1351,CUST-0162,2026-03-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1352,CUST-0162,2026-04-22,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1353,CUST-0162,2026-05-27,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1353,CUST-0162,2026-05-27,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1354,CUST-0163,2026-04-19,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1355,CUST-0164,2026-01-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1356,CUST-0164,2026-02-26,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2
-ORD-1357,CUST-0165,2026-02-16,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1358,CUST-0166,2026-03-26,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1358,CUST-0166,2026-03-26,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1359,CUST-0166,2026-05-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1360,CUST-0166,2026-05-29,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1361,CUST-0167,2026-02-14,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2
-ORD-1362,CUST-0167,2026-03-06,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1363,CUST-0168,2026-02-14,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1364,CUST-0168,2026-03-14,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1364,CUST-0168,2026-03-14,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1365,CUST-0169,2026-01-23,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1366,CUST-0170,2026-03-22,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1367,CUST-0170,2026-04-09,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1367,CUST-0170,2026-04-09,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1368,CUST-0170,2026-05-21,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1368,CUST-0170,2026-05-21,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1369,CUST-0171,2026-03-04,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1370,CUST-0171,2026-04-10,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1371,CUST-0171,2026-05-24,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1372,CUST-0172,2026-01-15,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1373,CUST-0173,2026-02-19,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1374,CUST-0174,2026-03-04,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1374,CUST-0174,2026-03-04,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
-ORD-1375,CUST-0174,2026-03-22,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1376,CUST-0175,2026-02-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1377,CUST-0175,2026-03-31,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1
-ORD-1378,CUST-0175,2026-04-23,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1
-ORD-1378,CUST-0175,2026-04-23,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1378,CUST-0175,2026-04-23,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2
-ORD-1379,CUST-0176,2026-02-26,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1380,CUST-0176,2026-04-11,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1
-ORD-1381,CUST-0176,2026-05-10,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1381,CUST-0176,2026-05-10,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1382,CUST-0177,2026-03-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1
-ORD-1382,CUST-0177,2026-03-20,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1
-ORD-1383,CUST-0177,2026-05-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1
-ORD-1384,CUST-0177,2026-06-11,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2
-ORD-1385,CUST-0177,2026-07-25,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2
-ORD-1386,CUST-0178,2026-02-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1387,CUST-0178,2026-03-17,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1387,CUST-0178,2026-03-17,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1
-ORD-1388,CUST-0178,2026-04-29,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2
-ORD-1388,CUST-0178,2026-04-29,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1
-ORD-1389,CUST-0178,2026-06-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1390,CUST-0179,2026-02-15,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2
-ORD-1391,CUST-0179,2026-03-31,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1
-ORD-1392,CUST-0179,2026-05-05,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1
-ORD-1393,CUST-0180,2026-04-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1
-ORD-1393,CUST-0180,2026-04-18,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1
-ORD-1394,CUST-0180,2026-05-19,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1
-ORD-1395,CUST-0180,2026-07-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1
-ORD-1395,CUST-0180,2026-07-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2
+order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty,traffic_source,discount_percent,rating,is_returned,inventory_qty
+ORD-1001,CUST-0001,2026-01-29,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,29
+ORD-1001,CUST-0001,2026-01-29,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,43
+ORD-1002,CUST-0001,2026-03-10,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,5,0,38
+ORD-1003,CUST-0001,2026-04-07,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,4,0,62
+ORD-1004,CUST-0002,2026-01-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,20,5,0,91
+ORD-1005,CUST-0003,2026-04-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,15,5,0,38
+ORD-1005,CUST-0003,2026-04-20,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,TikTok Ads,15,4,0,105
+ORD-1006,CUST-0003,2026-05-27,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,TikTok Ads,0,5,0,89
+ORD-1007,CUST-0004,2026-02-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,10,5,0,100
+ORD-1007,CUST-0004,2026-02-21,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,10,4,0,89
+ORD-1008,CUST-0005,2026-01-29,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,4,0,32
+ORD-1009,CUST-0005,2026-02-21,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Organic Search,0,4,0,88
+ORD-1009,CUST-0005,2026-02-21,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Organic Search,0,2,1,105
+ORD-1010,CUST-0005,2026-04-04,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,3,1,82
+ORD-1010,CUST-0005,2026-04-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,4,0,98
+ORD-1011,CUST-0006,2026-03-11,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,TikTok Ads,15,5,0,32
+ORD-1012,CUST-0007,2026-01-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,15,5,0,116
+ORD-1013,CUST-0008,2026-04-22,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,10,5,0,106
+ORD-1014,CUST-0008,2026-05-19,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Email,0,4,0,0
+ORD-1015,CUST-0009,2026-04-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,48
+ORD-1015,CUST-0009,2026-04-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Meta Ads,0,5,0,110
+ORD-1016,CUST-0010,2026-01-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,111
+ORD-1017,CUST-0010,2026-03-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,4,0,42
+ORD-1017,CUST-0010,2026-03-04,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,4,0,77
+ORD-1018,CUST-0010,2026-03-24,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,39
+ORD-1018,CUST-0010,2026-03-24,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,25
+ORD-1019,CUST-0011,2026-02-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,10,5,0,109
+ORD-1020,CUST-0011,2026-03-02,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,4,0,92
+ORD-1021,CUST-0011,2026-04-16,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,4,0,48
+ORD-1021,CUST-0011,2026-04-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,92
+ORD-1022,CUST-0012,2026-02-10,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,10,4,0,34
+ORD-1023,CUST-0012,2026-03-09,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,27
+ORD-1023,CUST-0012,2026-03-09,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Organic Search,0,4,0,62
+ORD-1024,CUST-0012,2026-04-03,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,101
+ORD-1025,CUST-0013,2026-02-03,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,109
+ORD-1025,CUST-0013,2026-02-03,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,82
+ORD-1026,CUST-0013,2026-03-20,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,51
+ORD-1026,CUST-0013,2026-03-20,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,89
+ORD-1027,CUST-0013,2026-04-09,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,34
+ORD-1028,CUST-0014,2026-03-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Influencer,0,5,0,97
+ORD-1029,CUST-0015,2026-01-04,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2,Email,0,5,0,103
+ORD-1030,CUST-0015,2026-02-16,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Email,0,4,0,76
+ORD-1030,CUST-0015,2026-02-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,5,0,46
+ORD-1031,CUST-0015,2026-03-12,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Email,0,5,0,86
+ORD-1032,CUST-0015,2026-03-30,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Email,0,5,0,58
+ORD-1032,CUST-0015,2026-03-30,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,4,0,91
+ORD-1032,CUST-0015,2026-03-30,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Email,0,5,0,84
+ORD-1033,CUST-0016,2026-01-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,25,5,0,33
+ORD-1033,CUST-0016,2026-01-26,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,TikTok Ads,25,5,0,70
+ORD-1034,CUST-0016,2026-03-07,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,TikTok Ads,0,5,0,56
+ORD-1034,CUST-0016,2026-03-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,0,5,0,44
+ORD-1035,CUST-0017,2026-03-28,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,20,5,0,39
+ORD-1036,CUST-0018,2026-04-15,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,TikTok Ads,15,4,0,21
+ORD-1037,CUST-0018,2026-05-18,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,0,5,0,67
+ORD-1038,CUST-0019,2026-04-10,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,15,4,0,33
+ORD-1038,CUST-0019,2026-04-10,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,TikTok Ads,15,5,0,89
+ORD-1039,CUST-0020,2026-02-24,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,TikTok Ads,25,5,0,51
+ORD-1040,CUST-0020,2026-04-09,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,TikTok Ads,0,4,0,0
+ORD-1041,CUST-0021,2026-01-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,4,0,70
+ORD-1042,CUST-0021,2026-02-21,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2,Meta Ads,0,5,0,20
+ORD-1043,CUST-0022,2026-02-08,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,113
+ORD-1044,CUST-0023,2026-02-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Influencer,10,5,0,110
+ORD-1045,CUST-0023,2026-03-29,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Influencer,0,4,0,72
+ORD-1045,CUST-0023,2026-03-29,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Influencer,0,4,0,66
+ORD-1046,CUST-0024,2026-04-07,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,10,4,0,87
+ORD-1047,CUST-0024,2026-05-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,49
+ORD-1048,CUST-0024,2026-05-24,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,5,0,116
+ORD-1048,CUST-0024,2026-05-24,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,109
+ORD-1049,CUST-0024,2026-07-07,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,5,0,0
+ORD-1049,CUST-0024,2026-07-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,4,0,93
+ORD-1050,CUST-0025,2026-03-18,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,15,5,0,82
+ORD-1051,CUST-0025,2026-04-05,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,4,0,40
+ORD-1051,CUST-0025,2026-04-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,4,0,86
+ORD-1052,CUST-0025,2026-05-07,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,4,0,75
+ORD-1053,CUST-0026,2026-03-05,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,TikTok Ads,15,4,0,53
+ORD-1054,CUST-0027,2026-01-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,4,0,78
+ORD-1055,CUST-0027,2026-02-13,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,5,0,65
+ORD-1055,CUST-0027,2026-02-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,5,0,113
+ORD-1056,CUST-0027,2026-03-14,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Organic Search,0,4,0,0
+ORD-1056,CUST-0027,2026-03-14,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Organic Search,0,4,0,45
+ORD-1057,CUST-0028,2026-02-06,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,10,5,0,108
+ORD-1058,CUST-0028,2026-03-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,80
+ORD-1059,CUST-0028,2026-03-22,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,4,0,79
+ORD-1060,CUST-0029,2026-01-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,10,4,0,49
+ORD-1061,CUST-0029,2026-02-18,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2,Organic Search,0,4,0,93
+ORD-1062,CUST-0029,2026-03-17,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,4,0,45
+ORD-1063,CUST-0030,2026-01-01,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,4,0,54
+ORD-1064,CUST-0030,2026-02-10,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2,Meta Ads,0,5,0,120
+ORD-1064,CUST-0030,2026-02-10,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,100
+ORD-1065,CUST-0031,2026-03-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,10,4,0,106
+ORD-1066,CUST-0032,2026-03-18,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,4,0,29
+ORD-1067,CUST-0032,2026-04-26,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,4,0,84
+ORD-1067,CUST-0032,2026-04-26,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Organic Search,0,4,0,0
+ORD-1068,CUST-0032,2026-06-03,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,5,0,60
+ORD-1068,CUST-0032,2026-06-03,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Organic Search,0,5,0,69
+ORD-1069,CUST-0033,2026-01-15,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Organic Search,0,3,1,70
+ORD-1070,CUST-0033,2026-02-18,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,4,0,88
+ORD-1071,CUST-0034,2026-03-22,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Influencer,0,4,0,70
+ORD-1071,CUST-0034,2026-03-22,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2,Influencer,0,5,0,77
+ORD-1072,CUST-0034,2026-04-29,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Influencer,0,5,0,0
+ORD-1072,CUST-0034,2026-04-29,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Influencer,0,5,0,94
+ORD-1073,CUST-0035,2026-02-13,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,10,4,0,93
+ORD-1074,CUST-0035,2026-03-24,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,5,0,66
+ORD-1075,CUST-0035,2026-04-21,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,5,0,108
+ORD-1075,CUST-0035,2026-04-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,119
+ORD-1076,CUST-0036,2026-02-12,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2,Email,10,2,1,70
+ORD-1076,CUST-0036,2026-02-12,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,2,Email,10,4,0,118
+ORD-1077,CUST-0037,2026-04-20,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,20,5,0,115
+ORD-1078,CUST-0037,2026-05-25,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,TikTok Ads,0,4,0,29
+ORD-1079,CUST-0038,2026-03-30,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,15,4,0,65
+ORD-1079,CUST-0038,2026-03-30,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,TikTok Ads,15,5,0,105
+ORD-1080,CUST-0039,2026-03-29,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,5,0,50
+ORD-1081,CUST-0039,2026-05-07,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,3,1,62
+ORD-1082,CUST-0039,2026-06-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,79
+ORD-1083,CUST-0039,2026-07-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,53
+ORD-1084,CUST-0040,2026-04-06,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,25,5,0,95
+ORD-1085,CUST-0040,2026-05-01,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,TikTok Ads,0,5,0,35
+ORD-1086,CUST-0040,2026-06-08,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,TikTok Ads,0,4,0,55
+ORD-1086,CUST-0040,2026-06-08,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,0,4,0,118
+ORD-1087,CUST-0041,2026-02-02,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,120
+ORD-1088,CUST-0041,2026-02-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,120
+ORD-1089,CUST-0042,2026-02-17,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,10,5,0,65
+ORD-1090,CUST-0042,2026-03-14,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,2,Meta Ads,0,5,0,0
+ORD-1091,CUST-0043,2026-02-08,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,113
+ORD-1092,CUST-0044,2026-03-25,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,5,0,22
+ORD-1093,CUST-0044,2026-04-18,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,5,0,100
+ORD-1093,CUST-0044,2026-04-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Organic Search,0,4,0,33
+ORD-1094,CUST-0044,2026-06-01,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Organic Search,0,4,0,90
+ORD-1094,CUST-0044,2026-06-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,5,0,93
+ORD-1094,CUST-0044,2026-06-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,36
+ORD-1095,CUST-0045,2026-03-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,118
+ORD-1095,CUST-0045,2026-03-11,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,4,0,24
+ORD-1096,CUST-0045,2026-04-11,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,5,0,96
+ORD-1096,CUST-0045,2026-04-11,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,5,0,84
+ORD-1097,CUST-0045,2026-05-19,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,74
+ORD-1097,CUST-0045,2026-05-19,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,26
+ORD-1098,CUST-0045,2026-06-25,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,73
+ORD-1099,CUST-0046,2026-04-03,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Influencer,15,5,0,71
+ORD-1100,CUST-0046,2026-05-01,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Influencer,0,5,0,26
+ORD-1101,CUST-0046,2026-05-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Influencer,0,4,0,25
+ORD-1102,CUST-0047,2026-04-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,10,5,0,54
+ORD-1103,CUST-0048,2026-03-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,10,4,0,46
+ORD-1103,CUST-0048,2026-03-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,10,5,0,97
+ORD-1104,CUST-0048,2026-04-10,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Organic Search,0,5,0,57
+ORD-1105,CUST-0049,2026-02-21,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,85
+ORD-1106,CUST-0050,2026-02-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,15,4,0,38
+ORD-1107,CUST-0050,2026-03-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,5,0,0
+ORD-1108,CUST-0051,2026-03-28,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,94
+ORD-1109,CUST-0052,2026-02-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,108
+ORD-1109,CUST-0052,2026-02-07,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Email,0,5,0,63
+ORD-1110,CUST-0052,2026-03-24,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Email,0,5,0,0
+ORD-1110,CUST-0052,2026-03-24,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2,Email,0,4,0,20
+ORD-1110,CUST-0052,2026-03-24,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Email,0,5,0,76
+ORD-1111,CUST-0052,2026-04-22,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Email,0,5,0,57
+ORD-1112,CUST-0053,2026-01-15,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,25,5,0,100
+ORD-1112,CUST-0053,2026-01-15,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,TikTok Ads,25,4,0,43
+ORD-1113,CUST-0054,2026-03-05,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,15,5,0,90
+ORD-1114,CUST-0054,2026-04-11,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,119
+ORD-1115,CUST-0054,2026-04-30,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,27
+ORD-1116,CUST-0054,2026-06-14,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Meta Ads,0,5,0,75
+ORD-1117,CUST-0055,2026-01-20,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,15,4,0,100
+ORD-1118,CUST-0055,2026-02-14,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,117
+ORD-1118,CUST-0055,2026-02-14,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,100
+ORD-1119,CUST-0055,2026-03-14,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,37
+ORD-1120,CUST-0056,2026-03-31,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,15,5,0,119
+ORD-1120,CUST-0056,2026-03-31,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Meta Ads,15,5,0,112
+ORD-1121,CUST-0056,2026-05-04,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,4,0,116
+ORD-1121,CUST-0056,2026-05-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,27
+ORD-1122,CUST-0057,2026-04-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,10,5,0,94
+ORD-1123,CUST-0057,2026-05-17,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,4,0,74
+ORD-1123,CUST-0057,2026-05-17,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,47
+ORD-1124,CUST-0057,2026-06-13,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,54
+ORD-1124,CUST-0057,2026-06-13,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,38
+ORD-1125,CUST-0058,2026-03-03,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,15,5,0,33
+ORD-1126,CUST-0058,2026-04-14,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,46
+ORD-1127,CUST-0059,2026-01-31,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,109
+ORD-1127,CUST-0059,2026-01-31,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2,Organic Search,0,4,0,54
+ORD-1128,CUST-0059,2026-03-05,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,20
+ORD-1129,CUST-0060,2026-02-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,10,4,0,71
+ORD-1130,CUST-0060,2026-04-02,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,91
+ORD-1131,CUST-0060,2026-04-24,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,28
+ORD-1132,CUST-0061,2026-03-12,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Email,10,5,0,65
+ORD-1133,CUST-0061,2026-03-30,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Email,0,5,0,112
+ORD-1134,CUST-0061,2026-04-21,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Email,0,5,0,79
+ORD-1135,CUST-0062,2026-01-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,10,5,0,57
+ORD-1135,CUST-0062,2026-01-05,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,10,5,0,50
+ORD-1136,CUST-0062,2026-02-12,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,4,0,65
+ORD-1136,CUST-0062,2026-02-12,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,67
+ORD-1137,CUST-0062,2026-03-07,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,5,0,73
+ORD-1138,CUST-0063,2026-02-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,106
+ORD-1139,CUST-0063,2026-03-15,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,25
+ORD-1140,CUST-0064,2026-01-21,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,10,5,0,34
+ORD-1141,CUST-0064,2026-03-04,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Organic Search,0,5,0,0
+ORD-1142,CUST-0064,2026-04-02,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,5,0,101
+ORD-1143,CUST-0064,2026-04-23,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,4,0,51
+ORD-1144,CUST-0065,2026-01-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Meta Ads,10,5,0,74
+ORD-1145,CUST-0065,2026-03-10,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Meta Ads,0,4,0,56
+ORD-1146,CUST-0065,2026-04-19,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,119
+ORD-1146,CUST-0065,2026-04-19,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,77
+ORD-1147,CUST-0065,2026-05-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,116
+ORD-1148,CUST-0066,2026-02-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,88
+ORD-1149,CUST-0066,2026-03-22,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,56
+ORD-1149,CUST-0066,2026-03-22,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,5,0,84
+ORD-1150,CUST-0067,2026-02-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,5,0,39
+ORD-1151,CUST-0067,2026-03-13,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2,Meta Ads,0,4,0,23
+ORD-1152,CUST-0067,2026-04-24,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,3,1,100
+ORD-1152,CUST-0067,2026-04-24,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,105
+ORD-1153,CUST-0068,2026-03-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,20,5,0,58
+ORD-1154,CUST-0069,2026-03-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,4,0,49
+ORD-1155,CUST-0070,2026-02-01,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Email,0,5,0,42
+ORD-1156,CUST-0070,2026-03-06,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Email,0,4,0,68
+ORD-1156,CUST-0070,2026-03-06,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Email,0,4,0,63
+ORD-1157,CUST-0070,2026-04-02,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Email,0,5,0,0
+ORD-1157,CUST-0070,2026-04-02,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,5,0,69
+ORD-1158,CUST-0070,2026-05-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,105
+ORD-1158,CUST-0070,2026-05-07,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,4,0,65
+ORD-1159,CUST-0071,2026-03-19,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Email,0,4,0,60
+ORD-1160,CUST-0071,2026-04-22,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Email,0,5,0,68
+ORD-1161,CUST-0071,2026-06-02,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Email,0,5,0,104
+ORD-1161,CUST-0071,2026-06-02,HND-02,Shea Hand Cream,Essentials,16.0,4.8,2,Email,0,5,0,110
+ORD-1162,CUST-0072,2026-04-11,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,10,4,0,98
+ORD-1163,CUST-0072,2026-05-23,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,42
+ORD-1163,CUST-0072,2026-05-23,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,4,0,106
+ORD-1164,CUST-0073,2026-04-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Email,10,5,0,79
+ORD-1164,CUST-0073,2026-04-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Email,10,4,0,86
+ORD-1165,CUST-0073,2026-05-03,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Email,0,5,0,46
+ORD-1166,CUST-0073,2026-05-30,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Email,0,5,0,119
+ORD-1167,CUST-0073,2026-06-26,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Email,0,5,0,116
+ORD-1168,CUST-0074,2026-04-29,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,10,4,0,86
+ORD-1169,CUST-0074,2026-06-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,99
+ORD-1169,CUST-0074,2026-06-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,78
+ORD-1170,CUST-0074,2026-07-15,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,5,0,101
+ORD-1171,CUST-0075,2026-03-25,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,40
+ORD-1172,CUST-0076,2026-04-11,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Email,0,5,0,22
+ORD-1173,CUST-0077,2026-02-28,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,10,4,0,82
+ORD-1174,CUST-0077,2026-03-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,19
+ORD-1174,CUST-0077,2026-03-24,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,114
+ORD-1175,CUST-0077,2026-04-30,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Meta Ads,0,5,0,41
+ORD-1176,CUST-0077,2026-06-02,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,56
+ORD-1176,CUST-0077,2026-06-02,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,64
+ORD-1177,CUST-0078,2026-03-29,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,10,5,0,33
+ORD-1178,CUST-0078,2026-04-25,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,65
+ORD-1178,CUST-0078,2026-04-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,86
+ORD-1179,CUST-0079,2026-04-22,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,TikTok Ads,25,4,0,88
+ORD-1180,CUST-0079,2026-05-16,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,TikTok Ads,0,5,0,105
+ORD-1181,CUST-0080,2026-02-28,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,104
+ORD-1182,CUST-0080,2026-04-10,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,4,0,0
+ORD-1183,CUST-0081,2026-04-30,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Email,0,4,0,100
+ORD-1184,CUST-0081,2026-06-07,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Email,0,4,0,102
+ORD-1184,CUST-0081,2026-06-07,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Email,0,5,0,33
+ORD-1185,CUST-0081,2026-07-12,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Email,0,2,1,56
+ORD-1186,CUST-0081,2026-08-22,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Email,0,4,0,42
+ORD-1187,CUST-0082,2026-04-09,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,15,4,0,94
+ORD-1188,CUST-0082,2026-05-24,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,25
+ORD-1189,CUST-0082,2026-06-20,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,4,0,36
+ORD-1190,CUST-0083,2026-03-17,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,2,Organic Search,10,5,0,62
+ORD-1191,CUST-0083,2026-04-25,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,4,0,41
+ORD-1192,CUST-0084,2026-01-19,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Influencer,15,5,0,35
+ORD-1193,CUST-0084,2026-02-14,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Influencer,0,5,0,42
+ORD-1194,CUST-0085,2026-01-25,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,TikTok Ads,15,5,0,60
+ORD-1195,CUST-0086,2026-04-06,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Email,0,5,0,48
+ORD-1196,CUST-0086,2026-05-18,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2,Email,0,4,0,83
+ORD-1197,CUST-0086,2026-06-19,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Email,0,5,0,70
+ORD-1198,CUST-0086,2026-08-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Email,0,4,0,90
+ORD-1198,CUST-0086,2026-08-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,5,0,105
+ORD-1199,CUST-0087,2026-02-28,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,80
+ORD-1200,CUST-0087,2026-04-04,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Email,0,5,0,70
+ORD-1200,CUST-0087,2026-04-04,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Email,0,4,0,0
+ORD-1200,CUST-0087,2026-04-04,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,25
+ORD-1201,CUST-0087,2026-05-13,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2,Email,0,3,1,86
+ORD-1201,CUST-0087,2026-05-13,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Email,0,3,1,40
+ORD-1201,CUST-0087,2026-05-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,4,0,42
+ORD-1202,CUST-0088,2026-02-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,10,5,0,28
+ORD-1202,CUST-0088,2026-02-21,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,10,5,0,29
+ORD-1203,CUST-0088,2026-03-23,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,100
+ORD-1204,CUST-0089,2026-01-28,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Influencer,0,4,0,87
+ORD-1205,CUST-0089,2026-02-16,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Influencer,0,5,0,109
+ORD-1205,CUST-0089,2026-02-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Influencer,0,4,0,90
+ORD-1206,CUST-0089,2026-04-01,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Influencer,0,5,0,82
+ORD-1206,CUST-0089,2026-04-01,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Influencer,0,4,0,47
+ORD-1207,CUST-0089,2026-04-29,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Influencer,0,5,0,47
+ORD-1208,CUST-0090,2026-01-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,10,4,0,52
+ORD-1209,CUST-0090,2026-02-20,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,74
+ORD-1209,CUST-0090,2026-02-20,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,4,0,0
+ORD-1210,CUST-0091,2026-01-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,4,0,70
+ORD-1210,CUST-0091,2026-01-12,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,49
+ORD-1211,CUST-0091,2026-02-04,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,4,0,53
+ORD-1211,CUST-0091,2026-02-04,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Organic Search,0,4,0,50
+ORD-1212,CUST-0092,2026-01-14,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Organic Search,0,5,0,120
+ORD-1212,CUST-0092,2026-01-14,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Organic Search,0,5,0,101
+ORD-1213,CUST-0092,2026-02-05,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,112
+ORD-1214,CUST-0092,2026-03-10,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,5,0,90
+ORD-1215,CUST-0093,2026-03-01,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,TikTok Ads,25,5,0,119
+ORD-1216,CUST-0093,2026-04-09,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,TikTok Ads,0,5,0,119
+ORD-1217,CUST-0094,2026-04-29,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Organic Search,10,5,0,107
+ORD-1218,CUST-0094,2026-06-03,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,100
+ORD-1218,CUST-0094,2026-06-03,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,100
+ORD-1219,CUST-0095,2026-01-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,91
+ORD-1220,CUST-0095,2026-02-11,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Email,0,5,0,28
+ORD-1220,CUST-0095,2026-02-11,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Email,0,4,0,57
+ORD-1221,CUST-0096,2026-02-26,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,108
+ORD-1222,CUST-0096,2026-04-12,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,4,0,40
+ORD-1223,CUST-0097,2026-03-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Organic Search,0,4,0,96
+ORD-1224,CUST-0097,2026-04-23,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,26
+ORD-1224,CUST-0097,2026-04-23,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,64
+ORD-1225,CUST-0097,2026-05-25,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,5,0,93
+ORD-1226,CUST-0098,2026-04-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,25,4,0,33
+ORD-1227,CUST-0098,2026-05-04,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,TikTok Ads,0,5,0,41
+ORD-1228,CUST-0099,2026-03-13,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Influencer,0,5,0,97
+ORD-1229,CUST-0099,2026-04-11,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Influencer,0,5,0,105
+ORD-1229,CUST-0099,2026-04-11,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Influencer,0,5,0,39
+ORD-1229,CUST-0099,2026-04-11,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Influencer,0,5,0,55
+ORD-1230,CUST-0099,2026-05-06,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Influencer,0,5,0,83
+ORD-1231,CUST-0099,2026-05-27,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Influencer,0,4,0,110
+ORD-1232,CUST-0100,2026-02-08,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2,Meta Ads,0,5,0,74
+ORD-1233,CUST-0100,2026-03-01,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,98
+ORD-1233,CUST-0100,2026-03-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,44
+ORD-1234,CUST-0100,2026-04-06,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,0,4,0,91
+ORD-1235,CUST-0101,2026-01-18,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Email,0,5,0,34
+ORD-1236,CUST-0101,2026-02-09,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Email,0,5,0,68
+ORD-1237,CUST-0101,2026-03-17,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Email,0,5,0,116
+ORD-1238,CUST-0102,2026-02-28,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,10,5,0,29
+ORD-1239,CUST-0102,2026-04-01,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Meta Ads,0,5,0,45
+ORD-1240,CUST-0102,2026-05-15,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,34
+ORD-1241,CUST-0102,2026-06-17,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,72
+ORD-1241,CUST-0102,2026-06-17,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,101
+ORD-1241,CUST-0102,2026-06-17,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,29
+ORD-1242,CUST-0103,2026-01-07,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,101
+ORD-1243,CUST-0103,2026-01-28,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Organic Search,0,3,1,33
+ORD-1243,CUST-0103,2026-01-28,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,27
+ORD-1244,CUST-0103,2026-02-17,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2,Organic Search,0,5,0,114
+ORD-1244,CUST-0103,2026-02-17,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,26
+ORD-1245,CUST-0103,2026-03-07,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,4,0,70
+ORD-1246,CUST-0104,2026-03-17,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,49
+ORD-1247,CUST-0105,2026-02-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,10,5,0,56
+ORD-1248,CUST-0105,2026-03-15,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Organic Search,0,5,0,94
+ORD-1248,CUST-0105,2026-03-15,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2,Organic Search,0,4,0,64
+ORD-1249,CUST-0105,2026-04-06,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,116
+ORD-1250,CUST-0106,2026-04-12,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,72
+ORD-1251,CUST-0107,2026-01-11,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,86
+ORD-1252,CUST-0107,2026-02-16,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,5,0,48
+ORD-1252,CUST-0107,2026-02-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,76
+ORD-1253,CUST-0107,2026-03-07,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,84
+ORD-1253,CUST-0107,2026-03-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,4,0,65
+ORD-1254,CUST-0108,2026-02-12,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,TikTok Ads,15,5,0,0
+ORD-1255,CUST-0109,2026-01-22,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,10,5,0,110
+ORD-1256,CUST-0110,2026-02-01,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,22
+ORD-1257,CUST-0110,2026-03-13,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,27
+ORD-1257,CUST-0110,2026-03-13,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,24
+ORD-1258,CUST-0110,2026-04-25,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,57
+ORD-1258,CUST-0110,2026-04-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,43
+ORD-1259,CUST-0110,2026-06-07,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,117
+ORD-1260,CUST-0111,2026-01-30,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,4,0,60
+ORD-1261,CUST-0111,2026-03-10,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,36
+ORD-1261,CUST-0111,2026-03-10,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,5,0,84
+ORD-1262,CUST-0111,2026-04-08,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,5,0,25
+ORD-1262,CUST-0111,2026-04-08,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2,Meta Ads,0,4,0,51
+ORD-1263,CUST-0111,2026-05-21,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,4,0,117
+ORD-1264,CUST-0112,2026-02-22,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,10,5,0,77
+ORD-1265,CUST-0112,2026-03-15,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,59
+ORD-1266,CUST-0113,2026-03-28,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Email,0,5,0,75
+ORD-1267,CUST-0113,2026-05-02,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Email,0,2,1,34
+ORD-1267,CUST-0113,2026-05-02,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Email,0,5,0,100
+ORD-1268,CUST-0114,2026-01-26,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Influencer,0,5,0,60
+ORD-1269,CUST-0115,2026-02-20,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,5,0,41
+ORD-1270,CUST-0115,2026-03-24,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,5,0,88
+ORD-1270,CUST-0115,2026-03-24,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,71
+ORD-1271,CUST-0116,2026-04-12,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,15,5,0,118
+ORD-1272,CUST-0116,2026-05-18,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,5,0,117
+ORD-1272,CUST-0116,2026-05-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,63
+ORD-1273,CUST-0116,2026-06-12,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,112
+ORD-1274,CUST-0116,2026-07-07,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,93
+ORD-1275,CUST-0117,2026-03-31,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,10,5,0,81
+ORD-1276,CUST-0117,2026-04-23,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,2,1,34
+ORD-1276,CUST-0117,2026-04-23,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,0,5,0,59
+ORD-1277,CUST-0117,2026-05-15,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,65
+ORD-1278,CUST-0118,2026-01-18,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Organic Search,0,5,0,40
+ORD-1279,CUST-0118,2026-02-22,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,4,0,57
+ORD-1280,CUST-0119,2026-03-15,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,95
+ORD-1281,CUST-0120,2026-01-19,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,10,4,0,29
+ORD-1281,CUST-0120,2026-01-19,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,10,5,0,60
+ORD-1282,CUST-0120,2026-02-14,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,74
+ORD-1283,CUST-0121,2026-02-18,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,10,5,0,105
+ORD-1284,CUST-0121,2026-03-22,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2,Organic Search,0,4,0,39
+ORD-1285,CUST-0122,2026-02-13,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,101
+ORD-1286,CUST-0122,2026-03-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,111
+ORD-1287,CUST-0122,2026-04-24,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,64
+ORD-1287,CUST-0122,2026-04-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,98
+ORD-1288,CUST-0122,2026-05-18,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,4,0,118
+ORD-1288,CUST-0122,2026-05-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,29
+ORD-1289,CUST-0123,2026-02-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,90
+ORD-1290,CUST-0123,2026-04-10,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,47
+ORD-1290,CUST-0123,2026-04-10,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,2,Organic Search,0,5,0,71
+ORD-1291,CUST-0124,2026-01-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,5,0,84
+ORD-1292,CUST-0124,2026-02-19,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,4,0,45
+ORD-1292,CUST-0124,2026-02-19,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,5,0,105
+ORD-1293,CUST-0125,2026-04-27,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,10,5,0,88
+ORD-1294,CUST-0125,2026-05-23,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,71
+ORD-1295,CUST-0126,2026-04-29,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,Organic Search,0,5,0,62
+ORD-1296,CUST-0126,2026-05-25,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,5,0,97
+ORD-1297,CUST-0126,2026-07-04,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Organic Search,0,5,0,52
+ORD-1298,CUST-0126,2026-07-22,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,47
+ORD-1299,CUST-0127,2026-02-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,25,5,0,112
+ORD-1299,CUST-0127,2026-02-23,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,TikTok Ads,25,5,0,25
+ORD-1300,CUST-0128,2026-04-10,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,4,0,76
+ORD-1301,CUST-0128,2026-05-09,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,4,0,21
+ORD-1301,CUST-0128,2026-05-09,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,78
+ORD-1302,CUST-0129,2026-04-17,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,15,4,0,91
+ORD-1303,CUST-0129,2026-05-11,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,105
+ORD-1303,CUST-0129,2026-05-11,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,5,0,0
+ORD-1303,CUST-0129,2026-05-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,3,1,95
+ORD-1304,CUST-0129,2026-06-07,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,0,4,0,56
+ORD-1304,CUST-0129,2026-06-07,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,5,0,31
+ORD-1305,CUST-0129,2026-07-16,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,4,0,0
+ORD-1305,CUST-0129,2026-07-16,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,0,5,0,53
+ORD-1306,CUST-0130,2026-04-26,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,58
+ORD-1307,CUST-0131,2026-04-27,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,20,5,0,91
+ORD-1308,CUST-0131,2026-05-25,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,TikTok Ads,0,5,0,82
+ORD-1308,CUST-0131,2026-05-25,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,TikTok Ads,0,5,0,89
+ORD-1309,CUST-0131,2026-06-15,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,TikTok Ads,0,5,0,101
+ORD-1310,CUST-0132,2026-02-17,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,20,5,0,99
+ORD-1311,CUST-0133,2026-04-22,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,37
+ORD-1312,CUST-0133,2026-05-16,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Organic Search,0,4,0,99
+ORD-1312,CUST-0133,2026-05-16,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,117
+ORD-1313,CUST-0134,2026-01-17,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,67
+ORD-1314,CUST-0134,2026-02-21,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,20
+ORD-1315,CUST-0134,2026-03-31,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,4,0,23
+ORD-1315,CUST-0134,2026-03-31,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,94
+ORD-1315,CUST-0134,2026-03-31,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,35
+ORD-1316,CUST-0135,2026-01-03,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,20,5,0,93
+ORD-1317,CUST-0136,2026-04-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,20,5,0,24
+ORD-1318,CUST-0136,2026-05-31,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,TikTok Ads,0,5,0,37
+ORD-1318,CUST-0136,2026-05-31,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,TikTok Ads,0,4,0,0
+ORD-1318,CUST-0136,2026-05-31,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,0,5,0,97
+ORD-1319,CUST-0137,2026-03-21,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Influencer,15,5,0,117
+ORD-1319,CUST-0137,2026-03-21,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Influencer,15,4,0,108
+ORD-1320,CUST-0138,2026-04-30,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,10,5,0,91
+ORD-1320,CUST-0138,2026-04-30,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,10,4,0,83
+ORD-1321,CUST-0138,2026-06-10,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,4,0,24
+ORD-1322,CUST-0138,2026-07-03,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Organic Search,0,5,0,23
+ORD-1322,CUST-0138,2026-07-03,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,60
+ORD-1323,CUST-0138,2026-08-04,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,52
+ORD-1323,CUST-0138,2026-08-04,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Organic Search,0,5,0,120
+ORD-1323,CUST-0138,2026-08-04,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,5,0,38
+ORD-1324,CUST-0139,2026-03-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2,Influencer,0,5,0,111
+ORD-1325,CUST-0139,2026-04-11,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Influencer,0,5,0,19
+ORD-1325,CUST-0139,2026-04-11,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Influencer,0,5,0,91
+ORD-1326,CUST-0139,2026-05-06,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Influencer,0,5,0,0
+ORD-1326,CUST-0139,2026-05-06,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Influencer,0,5,0,100
+ORD-1327,CUST-0140,2026-03-24,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Influencer,0,5,0,27
+ORD-1328,CUST-0140,2026-04-21,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Influencer,0,5,0,48
+ORD-1328,CUST-0140,2026-04-21,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2,Influencer,0,5,0,29
+ORD-1329,CUST-0140,2026-05-23,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Influencer,0,5,0,18
+ORD-1329,CUST-0140,2026-05-23,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Influencer,0,5,0,99
+ORD-1330,CUST-0141,2026-02-16,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,10,5,0,94
+ORD-1331,CUST-0141,2026-03-27,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,5,0,55
+ORD-1331,CUST-0141,2026-03-27,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,39
+ORD-1331,CUST-0141,2026-03-27,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,70
+ORD-1332,CUST-0141,2026-05-03,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,109
+ORD-1333,CUST-0142,2026-03-17,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,15,5,0,82
+ORD-1334,CUST-0142,2026-04-19,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,2,Meta Ads,0,5,0,117
+ORD-1335,CUST-0142,2026-05-12,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,59
+ORD-1336,CUST-0143,2026-02-05,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Email,0,5,0,35
+ORD-1337,CUST-0143,2026-03-17,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Email,0,5,0,0
+ORD-1337,CUST-0143,2026-03-17,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Email,0,5,0,105
+ORD-1338,CUST-0143,2026-04-25,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Email,0,4,0,63
+ORD-1339,CUST-0143,2026-05-31,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Email,0,5,0,72
+ORD-1340,CUST-0144,2026-01-08,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,50
+ORD-1341,CUST-0145,2026-01-05,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,2,TikTok Ads,25,5,0,89
+ORD-1342,CUST-0146,2026-02-06,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,10,5,0,105
+ORD-1342,CUST-0146,2026-02-06,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,10,4,0,50
+ORD-1343,CUST-0146,2026-03-23,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,5,0,87
+ORD-1343,CUST-0146,2026-03-23,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,42
+ORD-1344,CUST-0147,2026-03-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,15,4,0,92
+ORD-1344,CUST-0147,2026-03-07,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,Meta Ads,15,3,1,108
+ORD-1345,CUST-0147,2026-03-26,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,56
+ORD-1346,CUST-0147,2026-05-01,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,26
+ORD-1347,CUST-0147,2026-05-24,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,60
+ORD-1348,CUST-0148,2026-01-02,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,10,5,0,97
+ORD-1349,CUST-0148,2026-01-21,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Organic Search,0,4,0,110
+ORD-1350,CUST-0148,2026-02-24,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Organic Search,0,5,0,28
+ORD-1350,CUST-0148,2026-02-24,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,5,0,86
+ORD-1351,CUST-0148,2026-04-03,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Organic Search,0,5,0,44
+ORD-1352,CUST-0149,2026-04-06,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,TikTok Ads,15,4,0,40
+ORD-1352,CUST-0149,2026-04-06,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,2,TikTok Ads,15,5,0,47
+ORD-1353,CUST-0149,2026-05-07,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,TikTok Ads,0,4,0,110
+ORD-1353,CUST-0149,2026-05-07,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,TikTok Ads,0,5,0,107
+ORD-1354,CUST-0150,2026-03-19,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,10,5,0,102
+ORD-1355,CUST-0150,2026-04-11,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,4,0,99
+ORD-1356,CUST-0150,2026-05-20,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,4,0,94
+ORD-1356,CUST-0150,2026-05-20,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,44
+ORD-1357,CUST-0151,2026-01-19,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,15,4,0,120
+ORD-1357,CUST-0151,2026-01-19,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,15,5,0,88
+ORD-1358,CUST-0151,2026-02-23,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,0,5,0,63
+ORD-1358,CUST-0151,2026-02-23,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,4,0,97
+ORD-1359,CUST-0151,2026-03-19,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,4,0,0
+ORD-1360,CUST-0151,2026-05-01,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,5,0,73
+ORD-1360,CUST-0151,2026-05-01,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2,Meta Ads,0,5,0,60
+ORD-1361,CUST-0152,2026-01-14,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2,Organic Search,10,5,0,35
+ORD-1362,CUST-0152,2026-02-07,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,5,0,92
+ORD-1363,CUST-0153,2026-03-11,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,2,Meta Ads,10,5,0,46
+ORD-1364,CUST-0154,2026-03-07,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Influencer,15,2,1,96
+ORD-1365,CUST-0155,2026-03-14,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,15,5,0,63
+ORD-1366,CUST-0156,2026-01-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2,Meta Ads,0,5,0,76
+ORD-1367,CUST-0156,2026-01-25,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,5,0,0
+ORD-1367,CUST-0156,2026-01-25,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,4,0,101
+ORD-1368,CUST-0157,2026-02-18,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Influencer,10,5,0,80
+ORD-1369,CUST-0158,2026-01-30,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,64
+ORD-1370,CUST-0159,2026-04-03,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,TikTok Ads,20,5,0,100
+ORD-1371,CUST-0160,2026-01-18,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,4,0,41
+ORD-1371,CUST-0160,2026-01-18,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,5,0,99
+ORD-1372,CUST-0160,2026-02-28,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,94
+ORD-1372,CUST-0160,2026-02-28,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,97
+ORD-1372,CUST-0160,2026-02-28,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,2,Meta Ads,0,5,0,61
+ORD-1373,CUST-0161,2026-01-14,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,37
+ORD-1374,CUST-0161,2026-02-06,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,29
+ORD-1375,CUST-0162,2026-03-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Organic Search,10,5,0,72
+ORD-1376,CUST-0163,2026-04-13,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,25,4,0,35
+ORD-1377,CUST-0164,2026-04-23,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Influencer,15,2,1,91
+ORD-1378,CUST-0165,2026-02-22,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,5,0,90
+ORD-1378,CUST-0165,2026-02-22,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,114
+ORD-1379,CUST-0165,2026-03-29,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Organic Search,0,5,0,62
+ORD-1379,CUST-0165,2026-03-29,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Organic Search,0,4,0,102
+ORD-1380,CUST-0166,2026-01-28,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,TikTok Ads,15,5,0,105
+ORD-1381,CUST-0166,2026-02-20,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,TikTok Ads,0,5,0,29
+ORD-1382,CUST-0166,2026-03-17,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,TikTok Ads,0,5,0,54
+ORD-1382,CUST-0166,2026-03-17,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,TikTok Ads,0,5,0,40
+ORD-1383,CUST-0167,2026-02-06,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,5,0,96
+ORD-1384,CUST-0167,2026-02-25,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,5,0,68
+ORD-1384,CUST-0167,2026-02-25,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,4,0,108
+ORD-1385,CUST-0167,2026-03-17,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,2,Meta Ads,0,4,0,95
+ORD-1386,CUST-0168,2026-03-06,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,2,Organic Search,0,4,0,83
+ORD-1386,CUST-0168,2026-03-06,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,5,0,91
+ORD-1387,CUST-0168,2026-04-07,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2,Organic Search,0,5,0,76
+ORD-1387,CUST-0168,2026-04-07,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Organic Search,0,5,0,0
+ORD-1388,CUST-0169,2026-01-30,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,TikTok Ads,25,4,0,51
+ORD-1389,CUST-0170,2026-03-12,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,2,TikTok Ads,15,5,0,41
+ORD-1390,CUST-0170,2026-04-20,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,TikTok Ads,0,4,0,51
+ORD-1390,CUST-0170,2026-04-20,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,TikTok Ads,0,4,0,0
+ORD-1391,CUST-0171,2026-03-05,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,79
+ORD-1392,CUST-0172,2026-04-22,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Influencer,15,5,0,34
+ORD-1392,CUST-0172,2026-04-22,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Influencer,15,5,0,87
+ORD-1393,CUST-0172,2026-05-21,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Influencer,0,5,0,58
+ORD-1394,CUST-0172,2026-06-08,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Influencer,0,4,0,0
+ORD-1395,CUST-0172,2026-07-03,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Influencer,0,5,0,65
+ORD-1396,CUST-0173,2026-03-29,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,10,5,0,66
+ORD-1396,CUST-0173,2026-03-29,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,10,5,0,78
+ORD-1397,CUST-0173,2026-04-21,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,5,0,118
+ORD-1398,CUST-0173,2026-05-17,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Organic Search,0,5,0,0
+ORD-1399,CUST-0174,2026-02-16,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Organic Search,0,4,0,33
+ORD-1400,CUST-0174,2026-03-27,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Organic Search,0,5,0,63
+ORD-1400,CUST-0174,2026-03-27,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,2,Organic Search,0,5,0,75
+ORD-1401,CUST-0175,2026-04-22,LIP-01,SPF Lip Balm Duo,Essentials,14.0,3.8,1,Meta Ads,0,5,0,91
+ORD-1402,CUST-0175,2026-05-12,BDY-03,Exfoliating Body Wash,Essentials,24.0,7.2,1,Meta Ads,0,4,0,100
+ORD-1403,CUST-0175,2026-06-13,KIT-04,Weekend Mini Travel Kit,Essentials,45.0,14.5,1,Meta Ads,0,5,0,102
+ORD-1403,CUST-0175,2026-06-13,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Meta Ads,0,5,0,44
+ORD-1404,CUST-0176,2026-01-07,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,15,4,0,51
+ORD-1405,CUST-0176,2026-01-27,EYE-05,Peptide Eye Gel,Skincare,32.0,9.6,1,Meta Ads,0,4,0,39
+ORD-1406,CUST-0176,2026-03-07,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,88
+ORD-1407,CUST-0176,2026-04-16,SPF-04,Matte Daily SPF 50,Skincare,26.0,7.8,1,Meta Ads,0,5,0,99
+ORD-1408,CUST-0177,2026-02-09,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Organic Search,0,4,0,115
+ORD-1409,CUST-0177,2026-03-10,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Organic Search,0,4,0,116
+ORD-1410,CUST-0177,2026-04-06,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Organic Search,0,5,0,49
+ORD-1411,CUST-0177,2026-05-17,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Organic Search,0,5,0,96
+ORD-1411,CUST-0177,2026-05-17,HND-02,Shea Hand Cream,Essentials,16.0,4.8,1,Organic Search,0,4,0,113
+ORD-1412,CUST-0178,2026-02-07,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,0,5,0,80
+ORD-1413,CUST-0179,2026-01-14,CLN-01,Vitamin C Gel Cleanser,Skincare,18.0,5.4,1,Meta Ads,0,4,0,37
+ORD-1413,CUST-0179,2026-01-14,MOI-03,Ceramide Barrier Cream,Skincare,38.0,11.4,1,Meta Ads,0,5,0,118
+ORD-1414,CUST-0179,2026-02-12,SRM-02,Niacinamide 10% Serum,Skincare,34.0,9.8,1,Meta Ads,0,4,0,117
+ORD-1415,CUST-0180,2026-04-15,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,6.6,1,Meta Ads,10,5,0,49
+ORD-1415,CUST-0180,2026-04-15,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,10,5,0,116
+ORD-1416,CUST-0180,2026-05-24,MSK-04,Keratin Weekly Mask,Haircare,40.0,12.0,1,Meta Ads,0,5,0,0
+ORD-1416,CUST-0180,2026-05-24,SRM-05,Heat Protectant Mist,Haircare,28.0,8.4,1,Meta Ads,0,5,0,50
+ORD-1417,CUST-0180,2026-06-20,OIL-03,Botanical Hair Growth Oil,Haircare,36.0,10.5,1,Meta Ads,0,5,0,59
+ORD-1418,CUST-0180,2026-08-02,CND-02,Argan Repair Conditioner,Haircare,24.0,7.2,1,Meta Ads,0,5,0,106

@@ -26,7 +26,7 @@ const TABS = [
   { id: "products", label: "Starter products" },
   { id: "bundles", label: "Bundle ideas" },
   { id: "replenishment", label: "Replenishment" },
-  { id: "groups", label: "Customer groups" },
+  { id: "groups", label: "Customers & ROI" },
   { id: "operations", label: "Import & exports" },
 ];
 
@@ -35,6 +35,7 @@ const SORT_OPTIONS = [
   { id: "first_order", label: "1st-order repeat %" },
   { id: "ltv", label: "Downstream margin" },
   { id: "margin", label: "Unit margin" },
+  { id: "bridge", label: "Bridge centrality" },
 ];
 
 const CSV_TEMPLATE = [
@@ -138,6 +139,9 @@ export default function App() {
       get("/replenishment"),
       get("/customers/segments"),
       get("/attribution/summary"),
+      get("/channels"),
+      get("/customers/future-vips"),
+      get("/insights/opportunity"),
       fetch(`${apiUrl}/stores`, { signal: controller.signal }).then((r) =>
         r.ok ? r.json() : [{ store_id: storeId }]
       ),
@@ -151,6 +155,9 @@ export default function App() {
           replenishment,
           segments,
           attribution,
+          channels,
+          futureVips,
+          opportunity,
           stores,
         ]) => {
           setLiveData({
@@ -161,6 +168,9 @@ export default function App() {
             replenishment,
             segments,
             attribution,
+            channels,
+            futureVips,
+            opportunity,
             stores,
           });
           setResult({ key, error: "" });
@@ -368,6 +378,43 @@ export default function App() {
               </div>
             </section>
 
+            {liveData.opportunity && (
+              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-xs font-medium text-muted">Est. revenue upside</p>
+                  <p className="mt-1 text-xl font-bold text-pine tabular-nums">
+                    +{money(liveData.opportunity.total_opportunity)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {liveData.opportunity.missed_bundles} missed bundles + win-backs
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-xs font-medium text-muted">Cross-category Bridge SKUs</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {liveData.opportunity.bridge_skus}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">Connect distinct buyer groups</p>
+                </div>
+                <div className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-xs font-medium text-muted">Refill subscription upside</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    +{money(liveData.opportunity.refill_upside)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">From auto-replenish offers</p>
+                </div>
+                <div className="rounded-2xl border border-line bg-white p-4">
+                  <p className="text-xs font-medium text-muted">Catalog health alerts</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">
+                    {liveData.opportunity.toxic_skus + liveData.opportunity.out_of_stock_skus}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {liveData.opportunity.toxic_skus} high-return · {liveData.opportunity.out_of_stock_skus} out of stock
+                  </p>
+                </div>
+              </section>
+            )}
+
             <nav aria-label="Sections" className="flex gap-4 overflow-x-auto border-b border-line sm:gap-6">
               {TABS.map((t) => (
                 <button
@@ -408,6 +455,8 @@ export default function App() {
               <Groups
                 personas={liveData.personas || []}
                 segments={liveData.segments || { summary: {}, at_risk_customers: [] }}
+                channels={liveData.channels || []}
+                futureVips={liveData.futureVips || []}
                 apiUrl={apiUrl}
                 storeId={storeId}
               />
@@ -836,6 +885,7 @@ function Products({
     if (sortBy === "first_order") return p.first_order_repeat_rate || 0;
     if (sortBy === "ltv") return p.downstream_margin || 0;
     if (sortBy === "margin") return p.margin || 0;
+    if (sortBy === "bridge") return p.bridge_score || 0;
     return p.gateway_score || 0;
   };
   const top = Math.max(...skus.map(metricForBar)) || 1;
@@ -887,11 +937,29 @@ function Products({
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{p.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+                      <span>{p.name}</span>
+                      {p.is_bridge_sku && (
+                        <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-pine-dark">
+                          Bridge SKU
+                        </span>
+                      )}
+                      {p.toxic_warning && (
+                        <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-semibold text-gold">
+                          {percent(p.return_rate)} returns
+                        </span>
+                      )}
+                      {p.inventory_qty === 0 && (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                          Out of stock
+                        </span>
+                      )}
+                    </span>
                     <span className="block text-xs text-muted sm:text-sm">
                       {p.category}, {money(p.price)} · {percent(p.margin_pct)} margin
                       {p.first_order_repeat_rate > 0 &&
                         ` · ${percent(p.first_order_repeat_rate)} 1st-order repeat`}
+                      {p.avg_rating != null && ` · ${p.avg_rating}★`}
                     </span>
                   </span>
                   <span className="w-24 shrink-0 sm:w-36" title={`Gateway score ${p.gateway_score}`}>
@@ -906,7 +974,9 @@ function Products({
                         ? `${money(p.downstream_margin)} LTV`
                         : sortBy === "margin"
                           ? `${money(p.margin)} unit`
-                          : `${p.repeat_transitions_triggered} repeats`}
+                          : sortBy === "bridge"
+                            ? `${p.cross_persona_links || 0} bridges`
+                            : `${p.repeat_transitions_triggered} repeats`}
                     </span>
                   </span>
                 </button>
@@ -923,6 +993,13 @@ function Products({
           apiUrl={apiUrl}
           storeId={storeId}
         />
+        <ProductGraphExplorer
+          key={`graph-${selected.sku}-${apiUrl}-${storeId}-${reloadKey}`}
+          sku={selected.sku}
+          apiUrl={apiUrl}
+          storeId={storeId}
+          onPickSku={pick}
+        />
         <CartUpsellSimulator
           skus={skus}
           selectedSku={selected.sku}
@@ -931,6 +1008,148 @@ function Products({
         />
       </div>
     </div>
+  );
+}
+
+function ProductGraphExplorer({ sku, apiUrl, storeId, onPickSku }) {
+  const [journey, setJourney] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(
+      `${apiUrl}/journeys/${encodeURIComponent(sku)}?store_id=${encodeURIComponent(storeId)}`,
+      { signal: controller.signal }
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setJourney)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [sku, apiUrl, storeId]);
+
+  if (!journey) return null;
+
+  const nextLinks = (journey.next_links || []).slice(0, 3);
+  const bundleLinks = (journey.bundle_links || [])
+    .filter((b) => !nextLinks.some((n) => n.sku === b.sku))
+    .slice(0, 3);
+
+  const neighbors = [
+    ...nextLinks.map((n, idx) => ({
+      ...n,
+      kind: "next",
+      label: `${n.transitions}x · Day ${Math.round(n.median_days || 28)}`,
+      x: 315,
+      y: 42 + idx * 54,
+    })),
+    ...bundleLinks.map((b, idx) => ({
+      ...b,
+      kind: "bundle",
+      label: `${percent(b.score)} match`,
+      x: 55,
+      y: 42 + idx * 54,
+    })),
+  ];
+
+  return (
+    <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold">Product graph & multi-hop journeys</h3>
+        {journey.center?.is_bridge_sku && (
+          <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-pine-dark">
+            Bridge SKU
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        Left: similar bundle pairs. Right: repeat next-order paths. Click any node to inspect.
+      </p>
+
+      <svg viewBox="0 0 380 190" className="mt-3 w-full rounded-xl border border-line bg-page">
+        {neighbors.map((nb) => {
+          const isNext = nb.kind === "next";
+          return (
+            <g key={`${nb.kind}-${nb.sku}`}>
+              <line
+                x1={190}
+                y1={95}
+                x2={nb.x}
+                y2={nb.y}
+                stroke={isNext ? "#1f5c45" : "#855309"}
+                strokeWidth={isNext ? 2 : 1.5}
+                strokeDasharray={isNext ? undefined : "4 3"}
+              />
+              <text
+                x={(190 + nb.x) / 2}
+                y={(95 + nb.y) / 2 - 4}
+                textAnchor="middle"
+                fill="#5b6963"
+                fontSize="8.5"
+              >
+                {nb.label}
+              </text>
+              <g
+                onClick={() => onPickSku(nb.sku)}
+                style={{ cursor: "pointer" }}
+              >
+                <rect
+                  x={nb.x - 42}
+                  y={nb.y - 14}
+                  width="84"
+                  height="28"
+                  rx="8"
+                  fill="#ffffff"
+                  stroke={isNext ? "#1f5c45" : "#dde4e0"}
+                />
+                <text
+                  x={nb.x}
+                  y={nb.y + 3}
+                  textAnchor="middle"
+                  fill="#17211d"
+                  fontSize="9.5"
+                  fontWeight="600"
+                >
+                  {nb.sku}
+                </text>
+              </g>
+            </g>
+          );
+        })}
+
+        <g>
+          <circle cx={190} cy={95} r={28} fill="#1f5c45" />
+          <text
+            x={190}
+            y={98}
+            textAnchor="middle"
+            fill="#ffffff"
+            fontSize="10"
+            fontWeight="700"
+          >
+            {journey.center.sku}
+          </text>
+        </g>
+      </svg>
+
+      {journey.paths && journey.paths.length > 0 && (
+        <div className="mt-4 border-t border-line pt-3">
+          <h4 className="text-xs font-semibold text-muted">
+            Top 3-order customer paths ({journey.starters} starter buyers)
+          </h4>
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {journey.paths.slice(0, 4).map((p, idx) => (
+              <li key={idx} className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-ink">
+                  {p.steps.map((s) => s.sku).join(" → ")}
+                </span>
+                <span className="shrink-0 font-semibold text-pine tabular-nums">
+                  {p.customers} ({percent(p.share)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1283,7 +1502,7 @@ function Replenishment({ items }) {
   );
 }
 
-function Groups({ personas, segments, apiUrl, storeId }) {
+function Groups({ personas, segments, channels, futureVips, apiUrl, storeId }) {
   const summary = segments?.summary || {};
   const atRisk = segments?.at_risk_customers || [];
 
@@ -1364,6 +1583,82 @@ function Groups({ personas, segments, apiUrl, storeId }) {
           </ul>
         )}
       </section>
+
+      {channels.length > 0 && (
+        <section>
+          <h2 className="mb-1 text-base font-bold">Channel & promo ROI</h2>
+          <p className="mb-4 text-sm text-muted">
+            Which acquisition channels bring 3+ order VIPs vs. discount-driven 1-time buyers.
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
+                <tr>
+                  <th className="px-4 py-3">Channel</th>
+                  <th className="px-4 py-3">Buyers</th>
+                  <th className="px-4 py-3">Repeat rate</th>
+                  <th className="px-4 py-3">VIP rate</th>
+                  <th className="px-4 py-3">Avg discount</th>
+                  <th className="px-4 py-3 text-right">Avg LTV</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {channels.map((ch) => (
+                  <tr key={ch.channel}>
+                    <td className="px-4 py-3 font-semibold">{ch.channel}</td>
+                    <td className="px-4 py-3 tabular-nums">{ch.customers}</td>
+                    <td className="px-4 py-3 tabular-nums">{percent(ch.repeat_rate)}</td>
+                    <td className="px-4 py-3 font-semibold text-pine tabular-nums">
+                      {percent(ch.vip_rate)}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{ch.avg_discount_pct}%</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                      {money(ch.avg_ltv)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {futureVips.length > 0 && (
+        <section>
+          <h2 className="mb-1 text-base font-bold">Hidden future VIPs</h2>
+          <p className="mb-4 text-sm text-muted">
+            1-order buyers whose product + channel signature matches your 3+ order VIP cohort.
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
+                <tr>
+                  <th className="px-4 py-3">Customer</th>
+                  <th className="px-4 py-3">1st product</th>
+                  <th className="px-4 py-3">Channel</th>
+                  <th className="px-4 py-3">Spend</th>
+                  <th className="px-4 py-3 text-right">VIP similarity</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {futureVips.slice(0, 8).map((fv) => (
+                  <tr key={fv.customer_id}>
+                    <td className="px-4 py-3 font-semibold">{fv.customer_id}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{fv.first_order_sku}</td>
+                    <td className="px-4 py-3 text-muted">{fv.traffic_source}</td>
+                    <td className="px-4 py-3 tabular-nums">{money(fv.total_spend)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <span className="rounded-full bg-mint px-2.5 py-0.5 text-xs font-semibold text-pine-dark tabular-nums">
+                        {percent(fv.future_vip_score)} match
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {atRisk.length > 0 && (
         <section>
@@ -1548,6 +1843,20 @@ function Operations({
           </div>
           {gdsMsg && <p className="mt-3 text-xs font-medium text-pine-dark">{gdsMsg}</p>}
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <h2 className="text-base font-bold">Drop-in storefront cart upsell API</h2>
+        <p className="mt-1 text-sm text-muted">
+          Call this endpoint from your Shopify cart drawer or checkout script for real-time exclusions-aware & stock-safe upsells.
+        </p>
+        <pre className="mt-3 overflow-x-auto rounded-xl border border-line bg-page p-3 font-mono text-xs text-ink">
+{`fetch("${apiUrl}/recommend/cart?store_id=${encodeURIComponent(storeId)}", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ skus: ["${skus[0]?.sku || "CLN-01"}"], limit: 3 })
+}).then(r => r.json());`}
+        </pre>
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
