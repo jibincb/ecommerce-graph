@@ -1,0 +1,256 @@
+import asyncio
+import json
+import unittest
+from datetime import date
+from unittest.mock import MagicMock
+
+from fastapi import HTTPException
+
+import graph_pipeline as gp
+import main
+import seed_and_load
+
+
+SAMPLE_CSV = """order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty
+ORD-1,C-1,2026-01-01,CLN-01,Vitamin C Gel Cleanser,Skincare,20.0,6.0,1
+ORD-2,C-1,2026-01-21,SRM-02,Niacinamide 10% Serum,Skincare,34.0,10.0,1
+ORD-3,C-1,2026-02-15,CLN-01,Vitamin C Gel Cleanser,Skincare,20.0,6.0,1
+ORD-4,C-2,2026-01-05,CLN-01,Vitamin C Gel Cleanser,Skincare,20.0,6.0,1
+ORD-5,C-2,2026-01-30,SRM-02,Niacinamide 10% Serum,Skincare,34.0,10.0,1
+ORD-6,C-3,2026-02-20,SHP-01,Rosemary Scalp Shampoo,Haircare,22.0,7.0,1
+"""
+
+
+class FakeRecord:
+    def __init__(self, payload: dict):
+        self._payload = payload
+
+    def data(self) -> dict:
+        return dict(self._payload)
+
+    def __getitem__(self, key: str):
+        return self._payload[key]
+
+
+class FakeRequest:
+    def __init__(self, body_bytes: bytes, content_type: str):
+        self._body = body_bytes
+        self.headers = {"content-type": content_type}
+
+    async def body(self) -> bytes:
+        return self._body
+
+    async def json(self):
+        return json.loads(self._body.decode("utf-8"))
+
+
+class TestGraphPipeline(unittest.TestCase):
+    def test_parse_csv_validates_columns_and_estimates_missing_cost(self):
+        with self.assertRaises(ValueError):
+            gp.parse_orders_csv_text("order_id,sku\n1,A\n")
+
+        no_cost_csv = (
+            "order_id,customer_id,order_date,sku,product_name,category,price,qty\n"
+            "ORD-1,C-1,2026-01-01,cln-01,Cleanser,Skincare,20.0,2\n"
+        )
+        rows = gp.parse_orders_csv_text(no_cost_csv)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["sku"], "CLN-01")
+        self.assertTrue(rows[0]["cost_estimated"])
+        self.assertEqual(rows[0]["cost"], 7.0)
+
+    def test_build_graph_payload_and_local_analytics(self):
+        rows = gp.parse_orders_csv_text(SAMPLE_CSV)
+        payload = gp.build_graph_payload(
+            rows,
+            store_id="acme",
+            reference_date=date(2026, 4, 15),
+        )
+        enriched = gp.compute_local_graph_analytics(payload)
+
+        cln = enriched["products"]["CLN-01"]
+        srm = enriched["products"]["SRM-02"]
+        self.assertEqual(cln["store_id"], "acme")
+        self.assertEqual(cln["margin"], 14.0)
+        self.assertEqual(cln["first_order_buyers"], 2)
+        self.assertEqual(cln["first_order_repeat_buyers"], 2)
+        self.assertEqual(cln["first_order_repeat_rate"], 1.0)
+        self.assertGreater(cln["gateway_score"], srm["gateway_score"])
+
+        # Same-SKU reorder tracking (C-1 ordered CLN-01 on 2026-01-01, SRM-02 on 01-21, CLN-01 on 02-15)
+        self.assertEqual(len(enriched["followed_from"]), 2)
+        ff_map = {(f["later"], f["earlier"]): f for f in enriched["followed_from"]}
+        self.assertEqual(ff_map[("SRM-02", "CLN-01")]["transitions"], 2)
+        self.assertEqual(ff_map[("SRM-02", "CLN-01")]["first_order_transitions"], 2)
+        self.assertEqual(ff_map[("SRM-02", "CLN-01")]["median_days_between"], 22.5)
+        self.assertEqual(ff_map[("SRM-02", "CLN-01")]["downstream_revenue"], 68.0)
+
+        # Customer segments and churn risk
+        c1 = enriched["customers"]["C-1"]
+        c2 = enriched["customers"]["C-2"]
+        c3 = enriched["customers"]["C-3"]
+        self.assertEqual(c1["segment"], "vip_repeat")
+        self.assertEqual(c2["segment"], "repeat")
+        self.assertEqual(c3["segment"], "one_and_done")
+        self.assertEqual(c1["churn_risk"], "high")
+        self.assertEqual(c2["churn_risk"], "high")
+
+        # Node similarity bundle between CLN-01 and SRM-02
+        pairs = {(e["a"], e["b"]): e["score"] for e in enriched["similar_bundles"]}
+        self.assertIn(("CLN-01", "SRM-02"), pairs)
+        self.assertEqual(pairs[("CLN-01", "SRM-02")], 1.0)
+
+    def test_generated_sample_csv_pipeline_runs_end_to_end(self):
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(suffix=".csv") as tmp:
+            seed_and_load.generate_sample_csv(tmp.name)
+            with open(tmp.name) as f:
+                rows = gp.parse_orders_csv_text(f.read())
+        enriched = gp.compute_local_graph_analytics(gp.build_graph_payload(rows))
+        self.assertEqual(len(enriched["products"]), 14)
+        self.assertEqual(len(enriched["customers"]), 180)
+        self.assertGreater(len(enriched["reorders"]), 0)
+        self.assertGreater(len(enriched["similar_bundles"]), 0)
+
+
+class TestApiEndpoints(unittest.TestCase):
+    def setUp(self):
+        self.orig_driver = main.driver
+        self.mock_driver = MagicMock()
+        main.driver = self.mock_driver
+
+    def tearDown(self):
+        main.driver = self.orig_driver
+
+    def test_api_key_verification(self):
+        import os
+
+        orig = os.environ.get("API_KEY")
+        try:
+            os.environ["API_KEY"] = "secret-123"
+            main.verify_api_key("secret-123")
+            with self.assertRaises(HTTPException) as ctx:
+                main.verify_api_key("wrong")
+            self.assertEqual(ctx.exception.status_code, 401)
+        finally:
+            if orig is None:
+                os.environ.pop("API_KEY", None)
+            else:
+                os.environ["API_KEY"] = orig
+
+    def test_routine_kits_and_csv_exports(self):
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord(
+                    {
+                        "persona_id": 0,
+                        "sku": "CLN-01",
+                        "name": "Cleanser",
+                        "category": "Skincare",
+                        "price": 18.0,
+                        "cost": 5.4,
+                        "gateway_score": 0.4,
+                        "avg_cluster_sim": 0.6,
+                    }
+                ),
+                FakeRecord(
+                    {
+                        "persona_id": 0,
+                        "sku": "SRM-02",
+                        "name": "Serum",
+                        "category": "Skincare",
+                        "price": 34.0,
+                        "cost": 9.8,
+                        "gateway_score": 0.2,
+                        "avg_cluster_sim": 0.6,
+                    }
+                ),
+                FakeRecord(
+                    {
+                        "persona_id": 0,
+                        "sku": "MOI-03",
+                        "name": "Cream",
+                        "category": "Skincare",
+                        "price": 38.0,
+                        "cost": 11.4,
+                        "gateway_score": 0.15,
+                        "avg_cluster_sim": 0.6,
+                    }
+                ),
+            ],
+            None,
+            None,
+        )
+        kits = main.get_routine_kits(discount_pct=0.15, limit=5, store_id="default")
+        self.assertEqual(len(kits), 1)
+        self.assertEqual(kits[0]["combined_price"], 90.0)
+        self.assertEqual(kits[0]["suggested_kit_price"], 76.5)
+        self.assertEqual(kits[0]["kit_margin"], 49.9)
+
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord(
+                    {
+                        "trigger_sku": "CLN-01",
+                        "trigger_product": "Cleanser",
+                        "persona_cluster": 0,
+                        "recommended_next_sku": "SRM-02",
+                        "recommended_next_product": "Serum",
+                        "send_after_days": 24,
+                        "historical_transitions": 30,
+                        "historical_downstream_revenue": 1020.0,
+                        "replenishment_days": 31,
+                    }
+                )
+            ],
+            None,
+            None,
+        )
+        resp = main.export_klaviyo_flows(format="csv", store_id="store-a")
+        self.assertEqual(resp.media_type, "text/csv")
+        self.assertIn("trigger_sku,trigger_product", resp.body.decode("utf-8"))
+        self.assertIn("CLN-01,Cleanser,0,SRM-02", resp.body.decode("utf-8"))
+
+    def test_ingest_csv_endpoint_with_json_and_raw_csv(self):
+        self.mock_driver.execute_query.return_value = ([], None, None)
+
+        req_raw = FakeRequest(SAMPLE_CSV.encode("utf-8"), "text/csv")
+        res = asyncio.run(main.ingest_orders_csv(req_raw, store_id="brand-x"))
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["store_id"], "brand-x")
+        self.assertEqual(res["rows_ingested"], 6)
+        self.assertEqual(res["stats"]["products"], 3)
+        self.assertEqual(res["stats"]["customers"], 3)
+
+        req_json = FakeRequest(
+            json.dumps({"csv_text": SAMPLE_CSV, "store_id": "brand-y"}).encode("utf-8"),
+            "application/json",
+        )
+        res2 = asyncio.run(main.ingest_orders_csv(req_json, store_id="default"))
+        self.assertEqual(res2["store_id"], "brand-y")
+
+    def test_attribution_summary_computes_ctr_and_conversion_rate(self):
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord(
+                    {
+                        "source": "gateway_ad",
+                        "impressions": 100,
+                        "clicks": 25,
+                        "conversions": 5,
+                        "revenue": 250.0,
+                    }
+                )
+            ],
+            None,
+            None,
+        )
+        summary = main.get_attribution_summary(store_id="default")
+        self.assertEqual(summary["totals"]["ctr"], 0.25)
+        self.assertEqual(summary["totals"]["conversion_rate"], 0.2)
+        self.assertEqual(summary["totals"]["revenue"], 250.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

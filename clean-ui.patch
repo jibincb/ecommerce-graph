@@ -1,0 +1,1341 @@
+From a219d4e70ce35436d5aeb41783fa1dc3255b885b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 10:35:02 +0530
+Subject: [PATCH] Redesign dashboard UI and sort similar products by score
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WSD2uWFVuLg2fq56VnkC5q
+---
+ frontend/index.html    |    2 +-
+ frontend/src/App.css   |  184 --------
+ frontend/src/App.jsx   | 1006 +++++++++++++++++++---------------------
+ frontend/src/index.css |   31 +-
+ main.py                |    2 +
+ 5 files changed, 509 insertions(+), 716 deletions(-)
+ delete mode 100644 frontend/src/App.css
+
+diff --git a/frontend/index.html b/frontend/index.html
+index f94d687..f22e0e4 100644
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -4,7 +4,7 @@
+     <meta charset="UTF-8" />
+     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>frontend</title>
++    <title>Store insights</title>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+deleted file mode 100644
+index f90339d..0000000
+--- a/frontend/src/App.css
++++ /dev/null
+@@ -1,184 +0,0 @@
+-.counter {
+-  font-size: 16px;
+-  padding: 5px 10px;
+-  border-radius: 5px;
+-  color: var(--accent);
+-  background: var(--accent-bg);
+-  border: 2px solid transparent;
+-  transition: border-color 0.3s;
+-  margin-bottom: 24px;
+-
+-  &:hover {
+-    border-color: var(--accent-border);
+-  }
+-  &:focus-visible {
+-    outline: 2px solid var(--accent);
+-    outline-offset: 2px;
+-  }
+-}
+-
+-.hero {
+-  position: relative;
+-
+-  .base,
+-  .framework,
+-  .vite {
+-    inset-inline: 0;
+-    margin: 0 auto;
+-  }
+-
+-  .base {
+-    width: 170px;
+-    position: relative;
+-    z-index: 0;
+-  }
+-
+-  .framework,
+-  .vite {
+-    position: absolute;
+-  }
+-
+-  .framework {
+-    z-index: 1;
+-    top: 34px;
+-    height: 28px;
+-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
+-      scale(1.4);
+-  }
+-
+-  .vite {
+-    z-index: 0;
+-    top: 107px;
+-    height: 26px;
+-    width: auto;
+-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
+-      scale(0.8);
+-  }
+-}
+-
+-#center {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 25px;
+-  place-content: center;
+-  place-items: center;
+-  flex-grow: 1;
+-
+-  @media (max-width: 1024px) {
+-    padding: 32px 20px 24px;
+-    gap: 18px;
+-  }
+-}
+-
+-#next-steps {
+-  display: flex;
+-  border-top: 1px solid var(--border);
+-  text-align: left;
+-
+-  & > div {
+-    flex: 1 1 0;
+-    padding: 32px;
+-    @media (max-width: 1024px) {
+-      padding: 24px 20px;
+-    }
+-  }
+-
+-  .icon {
+-    margin-bottom: 16px;
+-    width: 22px;
+-    height: 22px;
+-  }
+-
+-  @media (max-width: 1024px) {
+-    flex-direction: column;
+-    text-align: center;
+-  }
+-}
+-
+-#docs {
+-  border-right: 1px solid var(--border);
+-
+-  @media (max-width: 1024px) {
+-    border-right: none;
+-    border-bottom: 1px solid var(--border);
+-  }
+-}
+-
+-#next-steps ul {
+-  list-style: none;
+-  padding: 0;
+-  display: flex;
+-  gap: 8px;
+-  margin: 32px 0 0;
+-
+-  .logo {
+-    height: 18px;
+-  }
+-
+-  a {
+-    color: var(--text-h);
+-    font-size: 16px;
+-    border-radius: 6px;
+-    background: var(--social-bg);
+-    display: flex;
+-    padding: 6px 12px;
+-    align-items: center;
+-    gap: 8px;
+-    text-decoration: none;
+-    transition: box-shadow 0.3s;
+-
+-    &:hover {
+-      box-shadow: var(--shadow);
+-    }
+-    .button-icon {
+-      height: 18px;
+-      width: 18px;
+-    }
+-  }
+-
+-  @media (max-width: 1024px) {
+-    margin-top: 20px;
+-    flex-wrap: wrap;
+-    justify-content: center;
+-
+-    li {
+-      flex: 1 1 calc(50% - 8px);
+-    }
+-
+-    a {
+-      width: 100%;
+-      justify-content: center;
+-      box-sizing: border-box;
+-    }
+-  }
+-}
+-
+-#spacer {
+-  height: 88px;
+-  border-top: 1px solid var(--border);
+-  @media (max-width: 1024px) {
+-    height: 48px;
+-  }
+-}
+-
+-.ticks {
+-  position: relative;
+-  width: 100%;
+-
+-  &::before,
+-  &::after {
+-    content: '';
+-    position: absolute;
+-    top: -4.5px;
+-    border: 5px solid transparent;
+-  }
+-
+-  &::before {
+-    left: 0;
+-    border-left-color: var(--border);
+-  }
+-  &::after {
+-    right: 0;
+-    border-right-color: var(--border);
+-  }
+-}
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index ee9a709..0b4d7e7 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -1,18 +1,5 @@
+-import React, { useEffect, useMemo, useState } from "react";
+-import {
+-  Activity,
+-  AlertCircle,
+-  ArrowRight,
+-  CheckCircle2,
+-  Database,
+-  Layers,
+-  Package,
+-  RefreshCw,
+-  Server,
+-  Sparkles,
+-  TrendingUp,
+-  Users,
+-} from "lucide-react";
++import { useEffect, useRef, useState } from "react";
++import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+ 
+ const ENV_API_URL = (import.meta.env.VITE_API_URL || "")
+   .trim()
+@@ -161,569 +148,528 @@ const DEMO_PERSONAS = [
+   },
+ ];
+ 
+-export default function App() {
+-  const [isLive, setIsLive] = useState(Boolean(ENV_API_URL));
+-  const [apiUrl, setApiUrl] = useState(ENV_API_URL || "http://127.0.0.1:8000");
+-  const [gatewaySkus, setGatewaySkus] = useState(DEMO_GATEWAY_SKUS);
+-  const [bundles, setBundles] = useState(DEMO_BUNDLES);
+-  const [personas, setPersonas] = useState(DEMO_PERSONAS);
+-  const [selectedSku, setSelectedSku] = useState("CLN-01");
+-  const [recommendation, setRecommendation] = useState(null);
+-
+-  const [loading, setLoading] = useState(false);
+-  const [wakingUp, setWakingUp] = useState(false);
+-  const [error, setError] = useState("");
+-  const [bundleFilter, setBundleFilter] = useState("all");
+-
+-  const cleanBaseUrl = useMemo(
+-    () => apiUrl.trim().replace(/\/+$/, ""),
+-    [apiUrl]
+-  );
+-
+-  const fetchDashboardData = async () => {
+-    if (!isLive) {
+-      setGatewaySkus(DEMO_GATEWAY_SKUS);
+-      setBundles(DEMO_BUNDLES);
+-      setPersonas(DEMO_PERSONAS);
+-      setError("");
+-      setLoading(false);
+-      setWakingUp(false);
+-      return;
+-    }
+-
+-    if (!cleanBaseUrl) {
+-      setError("Enter a valid FastAPI base URL.");
+-      return;
+-    }
++const TABS = [
++  { id: "products", label: "Starter products" },
++  { id: "bundles", label: "Bundle ideas" },
++  { id: "groups", label: "Customer groups" },
++];
+ 
+-    setLoading(true);
+-    setError("");
+-    setWakingUp(false);
+-
+-    const wakeTimer = setTimeout(() => setWakingUp(true), 3500);
+-
+-    try {
+-      const [skusRes, bundlesRes, personasRes] = await Promise.all([
+-        fetch(`${cleanBaseUrl}/gateway-skus`),
+-        fetch(`${cleanBaseUrl}/bundles`),
+-        fetch(`${cleanBaseUrl}/personas`),
+-      ]);
+-
+-      if (!skusRes.ok || !bundlesRes.ok || !personasRes.ok) {
+-        throw new Error(
+-          `API returned status ${skusRes.status}/${bundlesRes.status}/${personasRes.status}`
+-        );
+-      }
+-
+-      const [skusData, bundlesData, personasData] = await Promise.all([
+-        skusRes.json(),
+-        bundlesRes.json(),
+-        personasRes.json(),
+-      ]);
+-
+-      setGatewaySkus(skusData);
+-      setBundles(bundlesData);
+-      setPersonas(personasData);
+-
+-      if (skusData.length > 0) {
+-        setSelectedSku((prev) =>
+-          skusData.some((item) => item.sku === prev) ? prev : skusData[0].sku
+-        );
+-      }
+-    } catch (err) {
+-      setError(
+-        `Could not connect to ${cleanBaseUrl}. If Render Free was asleep, wait 30 seconds and click Retry. (${err.message})`
+-      );
+-    } finally {
+-      clearTimeout(wakeTimer);
+-      setLoading(false);
+-      setWakingUp(false);
+-    }
++const DEMO = {
++  skus: DEMO_GATEWAY_SKUS,
++  bundles: DEMO_BUNDLES,
++  personas: DEMO_PERSONAS,
++};
++
++const money = (value) => `$${Number(value).toFixed(2)}`;
++const percent = (value) => `${Math.round(value * 100)}%`;
++const cleanUrl = (url) => url.trim().replace(/\/+$/, "");
++
++function demoRecommendation(sku) {
++  const matches = DEMO_BUNDLES.filter(
++    (b) => b.sku_a === sku || b.sku_b === sku
++  ).map((b) => ({
++    sku: b.sku_a === sku ? b.sku_b : b.sku_a,
++    name: b.sku_a === sku ? b.product_b : b.product_a,
++    similarity: b.similarity_score,
++  }));
++
++  return {
++    top_bundles: matches,
++    top_next_order_skus: matches.map((m, i) => ({
++      sku: m.sku,
++      name: m.name,
++      repeat_transitions: Math.max(12, 34 - i * 9),
++    })),
+   };
++}
+ 
+-  useEffect(() => {
+-    fetchDashboardData();
+-  }, [isLive]);
++export default function App() {
++  const [isLive, setIsLive] = useState(Boolean(ENV_API_URL));
++  const [urlInput, setUrlInput] = useState(ENV_API_URL || "http://127.0.0.1:8000");
++  const [apiUrl, setApiUrl] = useState(cleanUrl(urlInput));
++  const [reloadKey, setReloadKey] = useState(0);
++
++  const [liveData, setLiveData] = useState(null);
++  // Results are tagged with the request they belong to, so stale ones are ignored.
++  const [result, setResult] = useState({ key: null, error: "" });
++  const [slowKey, setSlowKey] = useState(null);
++
++  const requestKey = `${apiUrl}|${reloadKey}`;
++  const settled = result.key === requestKey;
++  const loading = isLive && Boolean(apiUrl) && !settled;
++  const wakingUp = loading && slowKey === requestKey;
++  const error = !isLive
++    ? ""
++    : !apiUrl
++      ? "Enter your API address, then select Connect."
++      : settled
++        ? result.error
++        : "";
++
++  const [tab, setTab] = useState("products");
++  const [pickedSku, setPickedSku] = useState(null);
++
++  // Live mode never falls back to sample numbers.
++  const data = isLive ? liveData : DEMO;
++  const skus = data?.skus ?? [];
++  const selected = skus.find((p) => p.sku === pickedSku) || skus[0];
+ 
+   useEffect(() => {
+-    if (!selectedSku) return;
+-
+-    if (!isLive) {
+-      const current =
+-        DEMO_GATEWAY_SKUS.find((p) => p.sku === selectedSku) ||
+-        DEMO_GATEWAY_SKUS[0];
+-      const matchingBundles = DEMO_BUNDLES.filter(
+-        (b) => b.sku_a === selectedSku || b.sku_b === selectedSku
+-      ).map((b) => ({
+-        sku: b.sku_a === selectedSku ? b.sku_b : b.sku_a,
+-        name: b.sku_a === selectedSku ? b.product_b : b.product_a,
+-        similarity: b.similarity_score,
+-      }));
+-
+-      setRecommendation({
+-        sku: current.sku,
+-        name: current.name,
+-        gateway_score: current.gateway_score,
+-        top_bundles: matchingBundles,
+-        top_next_order_skus: matchingBundles.map((b, idx) => ({
+-          sku: b.sku,
+-          name: b.name,
+-          repeat_transitions: Math.max(12, 34 - idx * 9),
+-        })),
+-      });
+-      return;
+-    }
++    if (!isLive || !apiUrl) return;
++
++    const key = `${apiUrl}|${reloadKey}`;
++    const controller = new AbortController();
++    const wakeTimer = setTimeout(() => setSlowKey(key), 3500);
+ 
+-    let cancelled = false;
+-    fetch(`${cleanBaseUrl}/recommend/${encodeURIComponent(selectedSku)}`)
+-      .then((res) => (res.ok ? res.json() : null))
+-      .then((data) => {
+-        if (!cancelled && data) setRecommendation(data);
++    const get = async (path) => {
++      const res = await fetch(`${apiUrl}${path}`, { signal: controller.signal });
++      if (!res.ok) throw new Error(`${path} returned status ${res.status}`);
++      return res.json();
++    };
++
++    Promise.all([get("/gateway-skus"), get("/bundles"), get("/personas")])
++      .then(([skusData, bundles, personas]) => {
++        setLiveData({ skus: skusData, bundles, personas });
++        setResult({ key, error: "" });
+       })
+-      .catch(() => {});
++      .catch((err) => {
++        if (controller.signal.aborted) return;
++        setResult({
++          key,
++          error: `Couldn't load data from ${apiUrl}. If the server was asleep, wait 30 seconds and try again. (${err.message})`,
++        });
++      })
++      .finally(() => clearTimeout(wakeTimer));
+ 
+     return () => {
+-      cancelled = true;
++      clearTimeout(wakeTimer);
++      controller.abort();
+     };
+-  }, [selectedSku, isLive, cleanBaseUrl]);
+-
+-  const filteredBundles = useMemo(() => {
+-    if (bundleFilter === "hidden") {
+-      return bundles.filter((b) => b.insight_type === "hidden_cross_order_bundle");
+-    }
+-    return bundles;
+-  }, [bundles, bundleFilter]);
+-
+-  const hiddenBundleCount = useMemo(
+-    () =>
+-      bundles.filter((b) => b.insight_type === "hidden_cross_order_bundle")
+-        .length,
+-    [bundles]
+-  );
++  }, [isLive, apiUrl, reloadKey]);
++
++  const connect = (event) => {
++    event.preventDefault();
++    const next = cleanUrl(urlInput);
++    if (next !== apiUrl) setLiveData(null);
++    setApiUrl(next);
++    setReloadKey((k) => k + 1);
++  };
+ 
+   return (
+-    <div className="min-h-screen bg-slate-950 text-slate-100">
+-      {/* Top Bar */}
+-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
+-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+-          <div className="flex items-center gap-3">
+-            <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400">
+-              <Sparkles className="w-6 h-6" />
+-            </div>
+-            <div>
+-              <h1 className="text-lg font-semibold tracking-tight text-white">
+-                Gateway SKU &amp; Bundle Intelligence
+-              </h1>
+-              <p className="text-xs text-slate-400">
+-                Neo4j Graph Data Science - Multi-Order Customer Journey Audit
+-              </p>
+-            </div>
++    <div className="min-h-screen font-sans antialiased">
++      <header className="border-b border-line bg-white">
++        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
++          <div>
++            <h1 className="text-lg font-bold">Store insights</h1>
++            <p className="text-sm text-muted">What to sell first, next and together</p>
+           </div>
+ 
+-          <div className="flex flex-wrap items-center gap-3">
+-            <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+-              <button
+-                type="button"
+-                onClick={() => setIsLive(false)}
+-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
+-                  !isLive
+-                    ? "bg-slate-800 text-white shadow-sm"
+-                    : "text-slate-400 hover:text-slate-200"
+-                }`}
+-              >
+-                Demo Data
+-              </button>
++          <div
++            role="group"
++            aria-label="Data source"
++            className="inline-flex rounded-full border border-line bg-page p-1"
++          >
++            {[
++              [false, "Sample data"],
++              [true, "Live data"],
++            ].map(([live, label]) => (
+               <button
++                key={label}
+                 type="button"
+-                onClick={() => setIsLive(true)}
+-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+-                  isLive
+-                    ? "bg-emerald-600 text-white shadow-sm"
+-                    : "text-slate-400 hover:text-slate-200"
++                aria-pressed={isLive === live}
++                onClick={() => {
++                  setIsLive(live);
++                  setReloadKey((k) => k + 1);
++                }}
++                className={`rounded-full px-4 py-1.5 text-sm font-medium ${
++                  isLive === live ? "bg-pine text-white" : "text-muted hover:text-ink"
+                 }`}
+               >
+-                <Server className="w-3.5 h-3.5" />
+-                Live FastAPI
++                {label}
+               </button>
+-            </div>
+-
+-            {isLive && (
+-              <div className="flex items-center gap-2">
+-                <input
+-                  type="text"
+-                  value={apiUrl}
+-                  onChange={(e) => setApiUrl(e.target.value)}
+-                  placeholder="https://your-service.onrender.com"
+-                  className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 w-64 focus:outline-none focus:border-indigo-500"
+-                />
+-                <button
+-                  type="button"
+-                  onClick={fetchDashboardData}
+-                  disabled={loading}
+-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-xs font-medium text-white transition"
+-                >
+-                  <RefreshCw
+-                    className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+-                  />
+-                  {loading ? "Syncing" : "Refresh"}
+-                </button>
+-              </div>
+-            )}
++            ))}
+           </div>
+         </div>
+       </header>
+ 
+-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+-        {/* Connection / Wakeup Banners */}
++      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
++        {isLive && !ENV_API_URL && (
++          <form onSubmit={connect} className="flex flex-wrap items-center gap-2">
++            <label htmlFor="api-url" className="text-sm font-medium">
++              API address
++            </label>
++            <input
++              id="api-url"
++              type="url"
++              value={urlInput}
++              onChange={(e) => setUrlInput(e.target.value)}
++              placeholder="https://your-service.onrender.com"
++              className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm sm:max-w-sm"
++            />
++            <button
++              type="submit"
++              disabled={loading}
++              className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-pine disabled:opacity-60"
++            >
++              <RefreshCw className={`h-4 w-4 ${loading ? "motion-safe:animate-spin" : ""}`} />
++              {loading ? "Connecting" : "Connect"}
++            </button>
++          </form>
++        )}
++
+         {wakingUp && (
+-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex items-center gap-3">
+-            <Activity className="w-5 h-5 text-amber-400 shrink-0 animate-pulse" />
+-            <span>
+-              Waking up the Render Free API instance. Cold starts typically take
+-              35 to 50 seconds on the first request.
+-            </span>
+-          </div>
++          <p role="status" className="rounded-xl bg-gold-soft px-4 py-3 text-sm text-gold">
++            The server is waking up. The first request can take up to a minute.
++          </p>
+         )}
+ 
+         {error && (
+-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 flex items-center justify-between gap-4">
+-            <div className="flex items-center gap-3">
+-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+-              <span>{error}</span>
+-            </div>
++          <div
++            role="alert"
++            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
++          >
++            <span className="flex items-start gap-2 break-all">
++              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
++              {error}
++            </span>
+             <button
+               type="button"
+-              onClick={fetchDashboardData}
+-              className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs font-medium text-rose-100 shrink-0"
++              onClick={() => setReloadKey((k) => k + 1)}
++              className="rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold"
+             >
+-              Retry
++              Try again
+             </button>
+           </div>
+         )}
+ 
+-        {/* KPI Strip */}
+-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+-              <span>Top Gateway SKU</span>
+-              <TrendingUp className="w-4 h-4 text-emerald-400" />
+-            </div>
+-            <div className="mt-2 text-xl font-bold text-white">
+-              {gatewaySkus[0]?.sku || "-"}
+-            </div>
+-            <p className="mt-1 text-xs text-slate-400 truncate">
+-              {gatewaySkus[0]?.name || "No data"}
+-            </p>
+-          </div>
+-
+-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+-              <span>Hidden Cross-Order Pairs</span>
+-              <Layers className="w-4 h-4 text-indigo-400" />
+-            </div>
+-            <div className="mt-2 text-xl font-bold text-white">
+-              {hiddenBundleCount}
+-            </div>
+-            <p className="mt-1 text-xs text-slate-400">
+-              Missed by single-cart plugins
+-            </p>
+-          </div>
+-
+-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+-              <span>Buyer Persona Clusters</span>
+-              <Users className="w-4 h-4 text-sky-400" />
+-            </div>
+-            <div className="mt-2 text-xl font-bold text-white">
+-              {personas.length}
+-            </div>
+-            <p className="mt-1 text-xs text-slate-400">
+-              Detected via Louvain modularity
+-            </p>
+-          </div>
+-
+-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+-            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+-              <span>Data Source</span>
+-              <Database className="w-4 h-4 text-amber-400" />
+-            </div>
+-            <div className="mt-2 text-xl font-bold text-white flex items-center gap-2">
+-              <span>{isLive ? "AuraDB Live" : "Sample Dataset"}</span>
+-              {isLive && !error && !loading && (
+-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+-              )}
+-            </div>
+-            <p className="mt-1 text-xs text-slate-400 truncate">
+-              {isLive ? cleanBaseUrl : "14 SKUs / 180 Customers"}
+-            </p>
+-          </div>
+-        </section>
+-
+-        {/* Gateway SKUs + Post-Purchase Flow Simulator */}
+-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+-          <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+-            <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+-              <div>
+-                <h2 className="text-base font-semibold text-white">
+-                  Gateway SKUs (Article Rank on Repeat Journeys)
+-                </h2>
+-                <p className="text-xs text-slate-400">
+-                  Products that convert first-time buyers into multi-order
+-                  customers. Click any row to inspect follow-up flows.
+-                </p>
+-              </div>
+-            </div>
+-
+-            <div className="overflow-x-auto">
+-              <table className="w-full text-left border-collapse">
+-                <thead>
+-                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+-                    <th className="py-3 px-6">SKU</th>
+-                    <th className="py-3 px-4">Product</th>
+-                    <th className="py-3 px-4">Price</th>
+-                    <th className="py-3 px-4">Gateway Score</th>
+-                    <th className="py-3 px-6 text-right">Repeat Orders</th>
+-                  </tr>
+-                </thead>
+-                <tbody className="divide-y divide-slate-800/70 text-sm">
+-                  {gatewaySkus.map((item) => {
+-                    const active = item.sku === selectedSku;
+-                    return (
+-                      <tr
+-                        key={item.sku}
+-                        onClick={() => setSelectedSku(item.sku)}
+-                        className={`cursor-pointer transition ${
+-                          active
+-                            ? "bg-indigo-500/15"
+-                            : "hover:bg-slate-800/50"
+-                        }`}
+-                      >
+-                        <td className="py-3.5 px-6 font-mono text-xs font-semibold text-indigo-300">
+-                          {item.sku}
+-                        </td>
+-                        <td className="py-3.5 px-4">
+-                          <div className="font-medium text-white">
+-                            {item.name}
+-                          </div>
+-                          <div className="text-xs text-slate-400">
+-                            {item.category} - Cluster #{item.persona_cluster}
+-                          </div>
+-                        </td>
+-                        <td className="py-3.5 px-4 text-slate-300">
+-                          ${Number(item.price).toFixed(2)}
+-                        </td>
+-                        <td className="py-3.5 px-4">
+-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+-                            {item.gateway_score}
+-                          </span>
+-                        </td>
+-                        <td className="py-3.5 px-6 text-right font-medium text-slate-200">
+-                          {item.repeat_transitions_triggered}
+-                        </td>
+-                      </tr>
+-                    );
+-                  })}
+-                </tbody>
+-              </table>
+-            </div>
+-          </div>
+-
+-          {/* Post-Purchase Email Flow Card */}
+-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 flex flex-col justify-between">
+-            <div>
+-              <div className="flex items-center gap-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider">
+-                <Package className="w-4 h-4" />
+-                <span>Klaviyo Post-Purchase Flow</span>
+-              </div>
+-              <h3 className="mt-2 text-lg font-semibold text-white">
+-                {recommendation?.name || selectedSku}
+-              </h3>
+-              <p className="text-xs text-slate-400 mt-1">
+-                Recommended next-order pitches when a customer buys{" "}
+-                <span className="font-mono text-slate-200">{selectedSku}</span>
+-              </p>
++        {!data && loading && (
++          <p className="flex items-center justify-center gap-2 py-16 text-muted">
++            <Loader2 className="h-5 w-5 motion-safe:animate-spin" />
++            Loading your store data
++          </p>
++        )}
+ 
+-              <div className="mt-6 space-y-4">
+-                <div>
+-                  <div className="text-xs font-medium text-slate-400 mb-2">
+-                    Top Sequential Reorder Targets
+-                  </div>
+-                  <div className="space-y-2">
+-                    {(recommendation?.top_next_order_skus || [])
+-                      .filter((n) => n.sku)
+-                      .map((nxt) => (
+-                        <div
+-                          key={nxt.sku}
+-                          className="rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 flex items-center justify-between"
+-                        >
+-                          <div>
+-                            <div className="text-sm font-medium text-white">
+-                              {nxt.name}
+-                            </div>
+-                            <div className="text-[11px] font-mono text-slate-400">
+-                              {nxt.sku}
+-                            </div>
+-                          </div>
+-                          <span className="text-xs font-semibold text-indigo-300">
+-                            {nxt.repeat_transitions} transitions
+-                          </span>
+-                        </div>
+-                      ))}
+-                  </div>
+-                </div>
++        {data && skus.length === 0 && (
++          <Empty>No products yet. Add order data to your graph, then reload the page.</Empty>
++        )}
+ 
+-                <div>
+-                  <div className="text-xs font-medium text-slate-400 mb-2">
+-                    Highest Node-Similarity Pairings
+-                  </div>
+-                  <div className="space-y-2">
+-                    {(recommendation?.top_bundles || [])
+-                      .filter((b) => b.sku)
+-                      .map((bnd) => (
+-                        <div
+-                          key={bnd.sku}
+-                          className="rounded-xl border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 flex items-center justify-between"
+-                        >
+-                          <div className="text-sm text-slate-200">
+-                            {bnd.name}
+-                          </div>
+-                          <span className="text-xs font-mono text-emerald-300">
+-                            {(bnd.similarity * 100).toFixed(0)}% match
+-                          </span>
+-                        </div>
+-                      ))}
+-                  </div>
+-                </div>
+-              </div>
+-            </div>
+-
+-            <div className="mt-6 pt-4 border-t border-slate-800 text-xs text-slate-400">
+-              Action: Feature{" "}
+-              <span className="text-slate-200 font-medium">{selectedSku}</span>{" "}
+-              in top-of-funnel Meta ads to maximize 60-day LTV.
+-            </div>
+-          </div>
+-        </section>
+-
+-        {/* Cross-Order Bundle Opportunities */}
+-        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+-            <div>
+-              <h2 className="text-base font-semibold text-white">
+-                High-Affinity Product Bundles (Node Similarity)
++        {data && skus.length > 0 && (
++          <>
++            <section className="rounded-2xl bg-pine px-6 py-7 text-white sm:px-8">
++              <p className="text-sm text-white/80">Best product to advertise to new customers</p>
++              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
++                {skus[0].name}
+               </h2>
+-              <p className="text-xs text-slate-400">
+-                Pairs bought by the same customer cohorts across separate
+-                orders.
++              <p className="mt-2 max-w-xl text-sm text-white/85">
++                It ranks first at bringing buyers back for another order, with{" "}
++                {skus[0].repeat_transitions_triggered} repeat purchases following it.
+               </p>
+-            </div>
+-
+-            <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 self-start">
+-              <button
+-                type="button"
+-                onClick={() => setBundleFilter("all")}
+-                className={`px-3 py-1 rounded-md text-xs font-medium transition ${
+-                  bundleFilter === "all"
+-                    ? "bg-slate-800 text-white"
+-                    : "text-slate-400 hover:text-slate-200"
+-                }`}
+-              >
+-                All Pairs ({bundles.length})
+-              </button>
+               <button
+                 type="button"
+-                onClick={() => setBundleFilter("hidden")}
+-                className={`px-3 py-1 rounded-md text-xs font-medium transition ${
+-                  bundleFilter === "hidden"
+-                    ? "bg-indigo-600 text-white"
+-                    : "text-slate-400 hover:text-slate-200"
+-                }`}
++                onClick={() => {
++                  setPickedSku(skus[0].sku);
++                  setTab("products");
++                  requestAnimationFrame(() =>
++                    document.getElementById("next-offer")?.scrollIntoView({ block: "nearest" })
++                  );
++                }}
++                className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-pine-dark hover:bg-mint"
+               >
+-                Hidden Cross-Order ({hiddenBundleCount})
++                See what to offer next
+               </button>
+-            </div>
+-          </div>
++            </section>
+ 
+-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+-            {filteredBundles.map((b) => {
+-              const isHidden = b.insight_type === "hidden_cross_order_bundle";
+-              return (
+-                <div
+-                  key={`${b.sku_a}-${b.sku_b}`}
+-                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 flex flex-col justify-between gap-4"
++            <nav aria-label="Sections" className="flex gap-4 overflow-x-auto border-b border-line sm:gap-6">
++              {TABS.map((t) => (
++                <button
++                  key={t.id}
++                  type="button"
++                  aria-current={tab === t.id ? "page" : undefined}
++                  onClick={() => setTab(t.id)}
++                  className={`-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-semibold ${
++                    tab === t.id
++                      ? "border-pine text-ink"
++                      : "border-transparent text-muted hover:text-ink"
++                  }`}
+                 >
+-                  <div>
+-                    <div className="flex items-center justify-between gap-2 mb-3">
+-                      <span
+-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+-                          isHidden
+-                            ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+-                            : "bg-slate-800 text-slate-300"
+-                        }`}
+-                      >
+-                        {isHidden
+-                          ? "Hidden Cross-Order Bundle"
+-                          : "Same-Cart Co-Purchase"}
+-                      </span>
+-                      <span className="text-xs font-mono text-emerald-400 font-semibold">
+-                        {(b.similarity_score * 100).toFixed(1)}% affinity
+-                      </span>
+-                    </div>
+-
+-                    <div className="flex items-center gap-2 text-sm font-medium text-white">
+-                      <span>{b.product_a}</span>
+-                      <ArrowRight className="w-4 h-4 text-slate-500 shrink-0" />
+-                      <span>{b.product_b}</span>
+-                    </div>
+-                  </div>
++                  {t.label}
++                </button>
++              ))}
++            </nav>
++
++            {tab === "products" && (
++              <Products
++                skus={skus}
++                selected={selected}
++                onSelect={setPickedSku}
++                isLive={isLive}
++                apiUrl={apiUrl}
++                reloadKey={reloadKey}
++              />
++            )}
++            {tab === "bundles" && <Bundles bundles={data.bundles} />}
++            {tab === "groups" && <Groups personas={data.personas} />}
++          </>
++        )}
++      </main>
++    </div>
++  );
++}
+ 
+-                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+-                    <span>
+-                      Bundle Value:{" "}
+-                      <strong className="text-slate-200">
+-                        ${Number(b.combined_price).toFixed(2)}
+-                      </strong>
++function Empty({ children }) {
++  return (
++    <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
++      {children}
++    </p>
++  );
++}
++
++function Products({ skus, selected, onSelect, isLive, apiUrl, reloadKey }) {
++  const top = Math.max(...skus.map((p) => p.gateway_score)) || 1;
++  const panel = useRef(null);
++
++  const pick = (sku) => {
++    onSelect(sku);
++    // On narrow screens the detail panel sits below the list.
++    if (window.matchMedia("(max-width: 1023px)").matches) {
++      panel.current?.scrollIntoView({ block: "start" });
++    }
++  };
++
++  return (
++    <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
++      <section>
++        <p className="mb-3 text-sm text-muted">
++          Ranked by how well each product turns a first order into repeat orders. Select one to
++          see what to offer next.
++        </p>
++        <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
++          {skus.map((p, i) => {
++            const active = p.sku === selected.sku;
++            return (
++              <li key={p.sku}>
++                <button
++                  type="button"
++                  aria-pressed={active}
++                  onClick={() => pick(p.sku)}
++                  className={`flex w-full items-center gap-3 px-4 py-3.5 text-left focus-visible:-outline-offset-2 sm:gap-4 ${
++                    active ? "bg-mint" : "hover:bg-page"
++                  }`}
++                >
++                  <span className="w-5 shrink-0 text-sm font-semibold text-muted tabular-nums">
++                    {i + 1}
++                  </span>
++                  <span className="min-w-0 flex-1">
++                    <span className="block font-semibold">{p.name}</span>
++                    <span className="block text-sm text-muted">
++                      {p.category}, {money(p.price)}
+                     </span>
+-                    <span>Same-cart orders: {b.same_cart_orders}</span>
+-                  </div>
+-                </div>
+-              );
+-            })}
+-          </div>
+-        </section>
+-
+-        {/* Buyer Personas */}
+-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+-          {personas.map((p) => (
+-            <div
+-              key={p.persona_id}
+-              className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+-            >
+-              <div className="flex items-center justify-between mb-3">
+-                <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+-                  Persona Cluster #{p.persona_id}
+-                </span>
+-                <span className="text-xs text-slate-400">
+-                  Avg SKU ${Number(p.avg_sku_price).toFixed(2)}
+-                </span>
+-              </div>
+-              <div className="space-y-2">
+-                {p.products.map((prod) => (
+-                  <div
+-                    key={prod.sku}
+-                    className="flex items-center justify-between text-xs bg-slate-950/70 rounded-lg px-3 py-2 border border-slate-800/70"
+-                  >
+-                    <span className="text-slate-200 font-medium">
+-                      {prod.name}
++                  </span>
++                  <span className="w-24 shrink-0 sm:w-36" title={`Gateway score ${p.gateway_score}`}>
++                    <span className="block h-2 rounded-full bg-line">
++                      <span
++                        className="block h-2 rounded-full bg-pine"
++                        style={{ width: percent(p.gateway_score / top) }}
++                      />
++                    </span>
++                    <span className="mt-1 block text-right text-xs text-muted tabular-nums">
++                      {p.repeat_transitions_triggered} repeats
+                     </span>
+-                    <span className="font-mono text-slate-400">{prod.sku}</span>
++                  </span>
++                </button>
++              </li>
++            );
++          })}
++        </ol>
++      </section>
++
++      <div ref={panel} id="next-offer" className="scroll-mt-4 lg:sticky lg:top-4">
++        <NextOffer
++          key={`${selected.sku}-${isLive}-${apiUrl}-${reloadKey}`}
++          product={selected}
++          isLive={isLive}
++          apiUrl={apiUrl}
++        />
++      </div>
++    </div>
++  );
++}
++
++// Remounts when the product or source changes, so old results never linger.
++function NextOffer({ product, isLive, apiUrl }) {
++  const [result, setResult] = useState(() =>
++    isLive ? null : demoRecommendation(product.sku)
++  );
++  const [failed, setFailed] = useState(false);
++
++  useEffect(() => {
++    if (!isLive) return;
++    const controller = new AbortController();
++    fetch(`${apiUrl}/recommend/${encodeURIComponent(product.sku)}`, {
++      signal: controller.signal,
++    })
++      .then((res) => {
++        if (!res.ok) throw new Error(res.status);
++        return res.json();
++      })
++      .then(setResult)
++      .catch(() => {
++        if (!controller.signal.aborted) setFailed(true);
++      });
++    return () => controller.abort();
++  }, [isLive, apiUrl, product.sku]);
++
++  const nextOrders = (result?.top_next_order_skus || []).filter((n) => n.sku);
++  const pairs = (result?.top_bundles || []).filter((b) => b.sku);
++
++  return (
++    <section className="rounded-2xl border border-line bg-white p-5 sm:p-6" aria-live="polite">
++      <p className="text-sm text-muted">After someone buys</p>
++      <h3 className="text-lg font-bold">{product.name}</h3>
++
++      {failed && (
++        <p className="mt-4 text-sm text-red-800">
++          Couldn't load suggestions. Reload the page to try again.
++        </p>
++      )}
++      {!failed && !result && (
++        <p className="mt-4 flex items-center gap-2 text-sm text-muted">
++          <Loader2 className="h-4 w-4 motion-safe:animate-spin" />
++          Loading suggestions
++        </p>
++      )}
++
++      {result && (
++        <>
++          <Suggestions
++            title="Offer in the follow-up email"
++            empty="No follow-up purchases recorded for this product yet."
++            items={nextOrders.map((n) => ({
++              sku: n.sku,
++              name: n.name,
++              note: `Bought next ${n.repeat_transitions} ${n.repeat_transitions === 1 ? "time" : "times"}`,
++            }))}
++          />
++          <Suggestions
++            title="Similar buyers also choose"
++            empty="No close matches for this product yet."
++            items={pairs.map((b) => ({
++              sku: b.sku,
++              name: b.name,
++              note: `${percent(b.similarity)} match`,
++            }))}
++          />
++        </>
++      )}
++    </section>
++  );
++}
++
++function Suggestions({ title, items, empty }) {
++  return (
++    <div className="mt-5">
++      <h4 className="text-sm font-semibold">{title}</h4>
++      {items.length === 0 ? (
++        <p className="mt-1 text-sm text-muted">{empty}</p>
++      ) : (
++        <ul className="mt-1 divide-y divide-line">
++          {items.map((item) => (
++            <li key={item.sku} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
++              <span>{item.name}</span>
++              <span className="shrink-0 font-semibold text-pine tabular-nums">{item.note}</span>
++            </li>
++          ))}
++        </ul>
++      )}
++    </div>
++  );
++}
++
++function Bundles({ bundles }) {
++  const [hiddenOnly, setHiddenOnly] = useState(false);
++  const isHidden = (b) => b.insight_type === "hidden_cross_order_bundle";
++  const shown = hiddenOnly ? bundles.filter(isHidden) : bundles;
++
++  return (
++    <section>
++      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
++        <p className="max-w-xl text-sm text-muted">
++          Products the same kinds of customers buy. "Missed opportunity" pairs are rarely in the same
++          order, so try selling them as a set.
++        </p>
++        <label className="flex items-center gap-2 text-sm font-medium">
++          <input
++            type="checkbox"
++            checked={hiddenOnly}
++            onChange={(e) => setHiddenOnly(e.target.checked)}
++            className="h-4 w-4 accent-pine"
++          />
++          Show missed opportunities only ({bundles.filter(isHidden).length})
++        </label>
++      </div>
++
++      {shown.length === 0 ? (
++        <Empty>No bundle ideas to show yet.</Empty>
++      ) : (
++        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
++          {shown.map((b) => (
++            <li
++              key={`${b.sku_a}-${b.sku_b}`}
++              className="flex flex-col rounded-2xl border border-line bg-white p-5"
++            >
++              <span
++                className={`self-start rounded-full px-2.5 py-1 text-xs font-semibold ${
++                  isHidden(b) ? "bg-gold-soft text-gold" : "bg-mint text-pine-dark"
++                }`}
++              >
++                {isHidden(b) ? "Missed opportunity" : "Often bought together"}
++              </span>
++              <h3 className="mt-3 mb-4 font-semibold">
++                {b.product_a} <span className="text-muted">+</span> {b.product_b}
++              </h3>
++              <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-line pt-3">
++                {[
++                  ["Set price", money(b.combined_price)],
++                  ["Match", percent(b.similarity_score)],
++                  ["Same cart", b.same_cart_orders],
++                ].map(([label, value]) => (
++                  <div key={label}>
++                    <dt className="text-xs text-muted">{label}</dt>
++                    <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+                   </div>
+                 ))}
+-              </div>
+-            </div>
++              </dl>
++            </li>
+           ))}
+-        </section>
+-      </main>
+-    </div>
++        </ul>
++      )}
++    </section>
++  );
++}
++
++function Groups({ personas }) {
++  if (personas.length === 0) return <Empty>No customer groups found yet.</Empty>;
++
++  return (
++    <section>
++      <p className="mb-4 text-sm text-muted">
++        Products that tend to be bought by the same people. Use each group for its own campaign.
++      </p>
++      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
++        {personas.map((p, i) => (
++          <li key={p.persona_id} className="rounded-2xl border border-line bg-white p-5">
++            <h3 className="font-semibold">Group {i + 1}</h3>
++            <p className="text-sm text-muted">Average product price {money(p.avg_sku_price)}</p>
++            <ul className="mt-3 divide-y divide-line border-t border-line">
++              {p.products.map((prod) => (
++                <li key={prod.sku} className="py-2.5 text-sm">
++                  {prod.name}
++                </li>
++              ))}
++            </ul>
++          </li>
++        ))}
++      </ul>
++    </section>
+   );
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/src/index.css b/frontend/src/index.css
+index a461c50..1904b9d 100644
+--- a/frontend/src/index.css
++++ b/frontend/src/index.css
+@@ -1 +1,30 @@
+-@import "tailwindcss";
+\ No newline at end of file
++@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap");
++@import "tailwindcss";
++
++@theme {
++  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
++  --color-page: #f4f6f5;
++  --color-ink: #17211d;
++  --color-muted: #5b6963;
++  --color-line: #dde4e0;
++  --color-pine: #1f5c45;
++  --color-pine-dark: #174634;
++  --color-mint: #e7f1ec;
++  --color-gold: #855309;
++  --color-gold-soft: #fcf0d9;
++}
++
++body {
++  margin: 0;
++  background: var(--color-page);
++  color: var(--color-ink);
++}
++
++button {
++  cursor: pointer;
++}
++
++:focus-visible {
++  outline: 2px solid var(--color-pine);
++  outline-offset: 2px;
++}
+diff --git a/main.py b/main.py
+index dbc39b4..a65e2b5 100644
+--- a/main.py
++++ b/main.py
+@@ -122,6 +122,8 @@ def recommend_for_sku(sku: str):
+     query = """
+     MATCH (p:Product {sku: $sku})
+     OPTIONAL MATCH (p)-[s:SIMILAR_BUNDLE]->(sim:Product)
++    WITH p, s, sim
++    ORDER BY s.score DESC
+     WITH p, collect({sku: sim.sku, name: sim.name, similarity: round(s.score, 3)}) AS similar_bundles
+     OPTIONAL MATCH (nxt:Product)-[f:FOLLOWED_FROM]->(p)
+     WITH p, similar_bundles, nxt, f
+-- 
+2.43.0
