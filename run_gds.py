@@ -15,7 +15,8 @@ from graphdatascience.session import (
 load_dotenv()
 
 
-def run_gds_pipeline() -> None:
+def run_gds_pipeline(store_id: str = "default") -> dict[str, int]:
+    """Run Aura Graph Data Science batch algorithms for a store and backfill customer personas."""
     sessions = GdsSessions(
         api_credentials=AuraAPICredentials(
             client_id=os.environ["CLIENT_ID"],
@@ -30,7 +31,7 @@ def run_gds_pipeline() -> None:
     )
 
     gds = sessions.get_or_create(
-        session_name="d2c-merchandising-batch",
+        session_name=f"d2c-merchandising-{store_id}",
         memory=SessionMemory.m_2GB,
         db_connection=db_connection,
         ttl=timedelta(minutes=30),
@@ -39,14 +40,31 @@ def run_gds_pipeline() -> None:
     try:
         gds.verify_connectivity()
 
-        # Clear stale bundle edges so re-runs stay idempotent
-        gds.run_cypher("MATCH ()-[r:SIMILAR_BUNDLE]->() DELETE r")
+        # Clear stale bundle edges for this store so re-runs stay idempotent
+        gds.run_cypher(
+            """
+            MATCH (a:Product)-[r:SIMILAR_BUNDLE]->(b:Product)
+            WHERE a.store_id = $store_id OR (a.store_id IS NULL AND $store_id = 'default')
+            DELETE r
+            """,
+            params={"store_id": store_id},
+        )
 
         # 1. Node Similarity on Product -> Customer to uncover cross-order bundles
-        G_sim, _ = gds.graph.project.native(
+        G_sim, _ = gds.graph.project.cypher(
             graph_name="bipartite-purchases",
-            node_label_filter=["Product", "Customer"],
-            relationship_type_filter=["PURCHASED_BY"],
+            node_query="""
+                MATCH (n)
+                WHERE (n:Product OR n:Customer)
+                  AND (n.store_id = $store_id OR (n.store_id IS NULL AND $store_id = 'default'))
+                RETURN id(n) AS id, labels(n) AS labels
+            """,
+            relationship_query="""
+                MATCH (p:Product)-[r:PURCHASED_BY]->(c:Customer)
+                WHERE p.store_id = $store_id OR (p.store_id IS NULL AND $store_id = 'default')
+                RETURN id(p) AS source, id(c) AS target, type(r) AS type
+            """,
+            parameters={"store_id": store_id},
         )
         sim_res = gds.node_similarity.write(
             G_sim,
@@ -58,27 +76,45 @@ def run_gds_pipeline() -> None:
         print(f"Node Similarity wrote {sim_res.relationships_written} SIMILAR_BUNDLE edges.")
         gds.graph.drop(G_sim)
 
-        # 2. Article Rank on Later -> Earlier edges to identify true Gateway SKUs
-        G_seq, _ = gds.graph.project.native(
+        # 2. Article Rank on Later -> Earlier edges weighted by LTV (downstream margin + transitions)
+        G_seq, _ = gds.graph.project.cypher(
             graph_name="repeat-journeys",
-            node_label_filter=["Product"],
-            relationship_type_filter=["FOLLOWED_FROM"],
-            relationship_properties=["transitions"],
+            node_query="""
+                MATCH (p:Product)
+                WHERE p.store_id = $store_id OR (p.store_id IS NULL AND $store_id = 'default')
+                RETURN id(p) AS id, ['Product'] AS labels
+            """,
+            relationship_query="""
+                MATCH (later:Product)-[r:FOLLOWED_FROM]->(earlier:Product)
+                WHERE later.store_id = $store_id OR (later.store_id IS NULL AND $store_id = 'default')
+                RETURN id(later) AS source, id(earlier) AS target,
+                       coalesce(r.ltv_weight, r.transitions, 1.0) AS weight,
+                       type(r) AS type
+            """,
+            parameters={"store_id": store_id},
         )
         ar_res = gds.article_rank.write(
             G_seq,
             write_property="gateway_score",
-            relationship_weight_property="transitions",
+            relationship_weight_property="weight",
         )
         print(f"Article Rank scored {ar_res.node_properties_written} products.")
         gds.graph.drop(G_seq)
 
         # 3. Louvain on the new SIMILAR_BUNDLE network to group buyer personas
-        G_comm, _ = gds.graph.project.native(
+        G_comm, _ = gds.graph.project.cypher(
             graph_name="bundle-network",
-            node_label_filter=["Product"],
-            relationship_type_filter=["SIMILAR_BUNDLE"],
-            relationship_properties=["score"],
+            node_query="""
+                MATCH (p:Product)
+                WHERE p.store_id = $store_id OR (p.store_id IS NULL AND $store_id = 'default')
+                RETURN id(p) AS id, ['Product'] AS labels
+            """,
+            relationship_query="""
+                MATCH (a:Product)-[r:SIMILAR_BUNDLE]->(b:Product)
+                WHERE a.store_id = $store_id OR (a.store_id IS NULL AND $store_id = 'default')
+                RETURN id(a) AS source, id(b) AS target, r.score AS score, type(r) AS type
+            """,
+            parameters={"store_id": store_id},
         )
         louvain_res = gds.louvain.write(
             G_comm,
@@ -87,6 +123,26 @@ def run_gds_pipeline() -> None:
         )
         print(f"Louvain detected {louvain_res.community_count} buyer-persona clusters.")
         gds.graph.drop(G_comm)
+
+        # 4. Backfill Customer.persona_cluster from their most-purchased product cluster
+        gds.run_cypher(
+            """
+            MATCH (p:Product)-[r:PURCHASED_BY]->(c:Customer)
+            WHERE (c.store_id = $store_id OR (c.store_id IS NULL AND $store_id = 'default'))
+              AND p.persona_cluster IS NOT NULL
+            WITH c, p.persona_cluster AS cluster, sum(r.total_qty) AS qty
+            ORDER BY qty DESC
+            WITH c, collect(cluster)[0] AS top_cluster
+            SET c.persona_cluster = top_cluster
+            """,
+            params={"store_id": store_id},
+        )
+
+        return {
+            "similar_bundles_written": int(sim_res.relationships_written),
+            "products_scored": int(ar_res.node_properties_written),
+            "persona_clusters": int(louvain_res.community_count),
+        }
     finally:
         gds.delete()
         print("Aura GDS session deleted.")
