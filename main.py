@@ -2,6 +2,7 @@ import base64
 import csv
 import io
 import os
+import re
 import uuid
 import certifi
 
@@ -131,6 +132,10 @@ class ShareStoreBody(BaseModel):
     role: Literal["owner", "viewer"] = "viewer"
 
 
+class CreateStoreBody(BaseModel):
+    store_id: str = Field(min_length=1)
+
+
 @app.get("/health")
 def health():
     driver.verify_connectivity()
@@ -151,7 +156,7 @@ def _user_stores(email: str) -> list[str]:
 
 @app.post("/auth/register")
 def register_user(body: RegisterBody):
-    """Create a merchant or agency user account and optionally claim an initial store."""
+    """Create a merchant or agency user account and claim an initial store."""
     email = body.email.strip().lower()
     existing, _, _ = driver.execute_query(
         "MATCH (u:User {email: $email}) RETURN u.email AS email",
@@ -159,6 +164,22 @@ def register_user(body: RegisterBody):
     )
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    requested_store = (body.store_id or "").strip()
+    if requested_store:
+        owner_check, _, _ = driver.execute_query(
+            "MATCH (:User)-[:CAN_ACCESS]->(:Store {store_id: $store_id}) RETURN count(*) AS cnt",
+            store_id=requested_store,
+        )
+        if owner_check and owner_check[0]["cnt"] > 0:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Store '{requested_store}' is already claimed. Choose a different store name.",
+            )
+        sid = requested_store
+    else:
+        slug = re.sub(r"[^a-z0-9]+", "-", email.split("@")[0]).strip("-") or "store"
+        sid = f"{slug}-{uuid.uuid4().hex[:4]}"
 
     pw_hash = hash_password(body.password)
     name = body.name.strip() or email.split("@")[0]
@@ -179,9 +200,7 @@ def register_user(body: RegisterBody):
         created_at=datetime.now(timezone.utc).isoformat(),
     )
 
-    if body.store_id and body.store_id.strip():
-        sid = body.store_id.strip()
-        ensure_store_access(driver, sid, {"sub": email, "role": body.role}, allow_create=True)
+    ensure_store_access(driver, sid, {"sub": email, "role": body.role}, allow_create=True)
 
     token = create_access_token(email=email, role=body.role, name=name)
     return {
@@ -221,6 +240,20 @@ def get_current_account(user: dict[str, Any] | None = Depends(get_optional_user)
         "user": {"email": user["sub"], "name": user.get("name", ""), "role": user.get("role", "merchant")},
         "stores": _user_stores(user["sub"]),
     }
+
+
+@app.post("/stores")
+def create_store(
+    body: CreateStoreBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Create or claim a store workspace for the current user."""
+    sid = body.store_id.strip()
+    if not sid:
+        raise HTTPException(status_code=400, detail="Store name cannot be empty.")
+    current_user = user if isinstance(user, dict) else None
+    ensure_store_access(driver, sid, current_user, allow_create=True)
+    return {"status": "ok", "store_id": sid}
 
 
 @app.post("/stores/{store_id}/share")
@@ -1232,7 +1265,10 @@ def export_meta_audiences(
 
 
 @app.post("/ingest/parse-excel", dependencies=[Depends(verify_api_key)])
-def parse_excel_upload(body: ExcelParseBody):
+def parse_excel_upload(
+    body: ExcelParseBody,
+    _user: dict[str, Any] | None = Depends(get_optional_user),
+):
     """Convert a base64-encoded .xlsx workbook into CSV text for column mapping & ingestion."""
     try:
         raw = base64.b64decode(body.file_base64)

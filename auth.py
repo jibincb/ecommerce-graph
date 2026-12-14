@@ -19,11 +19,17 @@ _PROCESS_FALLBACK_SECRET = secrets.token_hex(32)
 
 def _get_secret() -> bytes:
     raw = os.environ.get("AUTH_SECRET", "").strip()
-    return (raw or _PROCESS_FALLBACK_SECRET).encode("utf-8")
+    if raw:
+        return raw.encode("utf-8")
+    seed = f"{os.environ.get('NEO4J_URI', '')}|{os.environ.get('NEO4J_PASSWORD', '')}"
+    if seed != "|":
+        return hashlib.sha256(seed.encode("utf-8")).digest()
+    return _PROCESS_FALLBACK_SECRET.encode("utf-8")
 
 
 def auth_is_required() -> bool:
-    return os.environ.get("AUTH_REQUIRED", "").strip().lower() in {"1", "true", "yes"}
+    val = os.environ.get("AUTH_REQUIRED", "true").strip().lower()
+    return val not in {"0", "false", "no"}
 
 
 def hash_password(password: str) -> str:
@@ -135,16 +141,23 @@ def ensure_store_access(
         """
         OPTIONAL MATCH (s:Store {store_id: $store_id})
         OPTIONAL MATCH (:User {email: $email})-[r:CAN_ACCESS]->(s)
-        RETURN s IS NOT NULL AS store_exists, r IS NOT NULL AS has_access
+        OPTIONAL MATCH (any_user:User)-[:CAN_ACCESS]->(s)
+        RETURN s IS NOT NULL AS store_exists,
+               r IS NOT NULL AS has_access,
+               count(any_user) > 0 AS has_owner
         """,
         store_id=store_id,
         email=email,
     )
-    rec = records[0].data() if records else {"store_exists": False, "has_access": False}
+    rec = (
+        records[0].data()
+        if records
+        else {"store_exists": False, "has_access": False, "has_owner": False}
+    )
     if rec.get("has_access"):
         return
 
-    if not rec.get("store_exists") and allow_create:
+    if allow_create and (not rec.get("store_exists") or not rec.get("has_owner")):
         driver.execute_query(
             """
             MATCH (u:User {email: $email})

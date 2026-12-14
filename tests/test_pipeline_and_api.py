@@ -266,9 +266,14 @@ class TestApiEndpoints(unittest.TestCase):
 
     def test_ingest_csv_endpoint_with_json_and_raw_csv(self):
         self.mock_driver.execute_query.return_value = ([], None, None)
+        test_user = {"sub": "founder@brand.com", "role": "merchant"}
 
         req_raw = FakeRequest(SAMPLE_CSV.encode("utf-8"), "text/csv")
-        res = asyncio.run(main.ingest_orders_csv(req_raw, store_id="brand-x"))
+        with self.assertRaises(HTTPException) as unauth_ctx:
+            asyncio.run(main.ingest_orders_csv(req_raw, store_id="brand-x"))
+        self.assertEqual(unauth_ctx.exception.status_code, 401)
+
+        res = asyncio.run(main.ingest_orders_csv(req_raw, store_id="brand-x", user=test_user))
         self.assertEqual(res["status"], "ok")
         self.assertEqual(res["store_id"], "brand-x")
         self.assertEqual(res["rows_ingested"], 6)
@@ -279,7 +284,7 @@ class TestApiEndpoints(unittest.TestCase):
             json.dumps({"csv_text": SAMPLE_CSV, "store_id": "brand-y"}).encode("utf-8"),
             "application/json",
         )
-        res2 = asyncio.run(main.ingest_orders_csv(req_json, store_id="default"))
+        res2 = asyncio.run(main.ingest_orders_csv(req_json, store_id="default", user=test_user))
         self.assertEqual(res2["store_id"], "brand-y")
         self.assertEqual(res2["mode"], "replace")
 
@@ -310,12 +315,13 @@ class TestApiEndpoints(unittest.TestCase):
                 return ([FakeRecord(r) for r in existing_ledger], None, None)
             return ([], None, None)
 
+        test_user = {"sub": "founder@brand.com", "role": "merchant"}
         self.mock_driver.execute_query.side_effect = fake_exec
         req_append = FakeRequest(
             json.dumps({"csv_text": month_two_csv, "store_id": "default", "mode": "append"}).encode("utf-8"),
             "application/json",
         )
-        res = asyncio.run(main.ingest_orders_csv(req_append, store_id="default"))
+        res = asyncio.run(main.ingest_orders_csv(req_append, store_id="default", user=test_user))
         self.assertEqual(res["mode"], "append")
         self.assertEqual(res["merge"]["added_rows"], 1)
         self.assertEqual(res["merge"]["updated_rows"], 1)
@@ -333,7 +339,7 @@ class TestApiEndpoints(unittest.TestCase):
 
         self.mock_driver.execute_query.side_effect = legacy_exec
         with self.assertRaises(HTTPException) as ctx:
-            asyncio.run(main.ingest_orders_csv(req_append, store_id="default"))
+            asyncio.run(main.ingest_orders_csv(req_append, store_id="default", user=test_user))
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_attribution_summary_computes_ctr_and_conversion_rate(self):
@@ -448,9 +454,9 @@ class TestApiEndpoints(unittest.TestCase):
             auth.decode_access_token(token + "tamper")
         self.assertEqual(ctx.exception.status_code, 401)
 
-        # Store ACL blocks unauthorized merchant when store exists without CAN_ACCESS
+        # Store ACL blocks unauthorized merchant when store already has an owner
         self.mock_driver.execute_query.return_value = (
-            [FakeRecord({"store_exists": True, "has_access": False})],
+            [FakeRecord({"store_exists": True, "has_access": False, "has_owner": True})],
             None,
             None,
         )
@@ -458,13 +464,25 @@ class TestApiEndpoints(unittest.TestCase):
             auth.ensure_store_access(self.mock_driver, "other-brand", decoded, allow_create=False)
         self.assertEqual(ctx2.exception.status_code, 403)
 
-        # AUTH_REQUIRED=true rejects unauthenticated user
+        # Unowned seeded store can be claimed when allow_create=True
+        self.mock_driver.execute_query.return_value = (
+            [FakeRecord({"store_exists": True, "has_access": False, "has_owner": False})],
+            None,
+            None,
+        )
+        auth.ensure_store_access(self.mock_driver, "default", decoded, allow_create=True)
+
+        # Default AUTH_REQUIRED is true; explicit false disables it
         orig = os.environ.get("AUTH_REQUIRED")
         try:
-            os.environ["AUTH_REQUIRED"] = "true"
+            os.environ.pop("AUTH_REQUIRED", None)
+            self.assertTrue(auth.auth_is_required())
             with self.assertRaises(HTTPException) as ctx3:
                 auth.get_optional_user(None)
             self.assertEqual(ctx3.exception.status_code, 401)
+            os.environ["AUTH_REQUIRED"] = "false"
+            self.assertFalse(auth.auth_is_required())
+            self.assertIsNone(auth.get_optional_user(None))
         finally:
             if orig is None:
                 os.environ.pop("AUTH_REQUIRED", None)
