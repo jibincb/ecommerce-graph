@@ -1,0 +1,116 @@
+order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty,traffic_source,discount_percent,rating,is_returned,inventory_qty,customer_country
+SHP-10764,D2C-0360,2026-04-20,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,2,Meta Ads,15,5,0,95,US
+SHP-10764,D2C-0360,2026-04-20,ESS-LIP-01,Peptide Lip Barrier Duo,Essentials,16.0,4.2,1,Meta Ads,15,4,0,140,US
+SHP-10765,D2C-0360,2026-05-19,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,Meta Ads,0,4,0,88,US
+SHP-10765,D2C-0360,2026-05-19,ESS-LIP-01,Peptide Lip Barrier Duo,Essentials,16.0,4.2,2,Meta Ads,0,5,0,140,US
+SHP-10765,D2C-0360,2026-05-19,ESS-BDY-02,Eucalyptus Exfoliating Wash,Essentials,26.0,7.2,1,Meta Ads,0,4,0,90,US
+SHP-10766,D2C-0031,2026-07-04,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Email,0,5,0,76,US
+SHP-10767,D2C-0169,2026-07-04,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Organic Search,0,5,0,80,US
+SHP-10768,D2C-0294,2026-07-08,SKN-SRM-02,Niacinamide 10% Brightening Serum,Skincare,42.0,11.2,2,Meta Ads,0,5,0,92,US
+SHP-10769,D2C-0032,2026-07-03,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Meta Ads,0,5,0,76,US
+SHP-10770,D2C-0296,2026-07-22,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,TikTok Ads,0,4,0,85,UK
+SHP-10771,D2C-0237,2026-07-16,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Email,0,5,0,95,US
+SHP-10772,D2C-0004,2026-07-19,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Organic Search,0,5,0,0,CA
+SHP-10773,D2C-0090,2026-07-07,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Meta Ads,0,5,0,0,US
+SHP-10774,D2C-0312,2026-07-11,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,Email,0,4,0,88,US
+SHP-10775,D2C-0072,2026-07-07,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,2,Meta Ads,0,5,0,105,CA
+SHP-10776,D2C-0041,2026-07-13,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,TikTok Ads,0,4,0,70,US
+SHP-10776,D2C-0041,2026-07-13,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,2,TikTok Ads,0,4,0,105,US
+SHP-10777,D2C-0186,2026-07-06,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,Meta Ads,0,5,0,88,US
+SHP-10778,D2C-0216,2026-07-14,HAR-OIL-03,Botanical Density Scalp Oil,Haircare,38.0,10.5,1,Influencer,0,5,0,64,US
+SHP-10779,D2C-0263,2026-07-12,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,2,TikTok Ads,0,4,0,105,UK
+SHP-10780,D2C-0284,2026-07-28,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Organic Search,0,5,0,95,UK
+SHP-10781,D2C-0125,2026-07-09,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,TikTok Ads,0,5,0,88,UK
+SHP-10782,D2C-0053,2026-07-07,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,0,5,0,95,US
+SHP-10783,D2C-0204,2026-07-09,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Influencer,0,4,0,70,US
+SHP-10784,D2C-0332,2026-07-12,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Meta Ads,0,5,0,76,CA
+SHP-10784,D2C-0332,2026-07-12,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,Meta Ads,0,4,0,68,CA
+SHP-10785,D2C-0320,2026-07-07,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Meta Ads,0,5,0,76,US
+SHP-10786,D2C-0340,2026-07-09,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Meta Ads,0,4,0,76,US
+SHP-10786,D2C-0340,2026-07-09,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,Meta Ads,0,4,0,68,US
+SHP-10787,D2C-0061,2026-07-29,SKN-CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,6.5,1,Influencer,0,4,0,110,US
+SHP-10788,D2C-0260,2026-07-08,SKN-SRM-02,Niacinamide 10% Brightening Serum,Skincare,42.0,11.2,1,Influencer,0,5,0,92,US
+SHP-10788,D2C-0260,2026-07-08,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Influencer,0,5,0,85,US
+SHP-10789,D2C-0251,2026-07-17,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,2,Meta Ads,0,5,0,88,AU
+SHP-10789,D2C-0251,2026-07-17,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Meta Ads,0,4,0,0,AU
+SHP-10790,D2C-0283,2026-07-19,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,2,Organic Search,0,5,0,76,US
+SHP-10791,D2C-0152,2026-07-27,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,TikTok Ads,0,4,0,88,US
+SHP-10791,D2C-0152,2026-07-27,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,TikTok Ads,0,4,0,0,US
+SHP-10792,D2C-0195,2026-07-01,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Organic Search,0,4,0,70,US
+SHP-10792,D2C-0195,2026-07-01,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Organic Search,0,5,0,120,US
+SHP-10793,D2C-0094,2026-07-19,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,2,Organic Search,0,2,1,105,US
+SHP-10794,D2C-0143,2026-07-30,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,Meta Ads,0,5,0,105,US
+SHP-10794,D2C-0143,2026-07-30,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Meta Ads,0,5,0,80,US
+SHP-10795,D2C-0198,2026-07-03,SKN-CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,6.5,1,Meta Ads,0,5,0,110,CA
+SHP-10795,D2C-0198,2026-07-03,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,2,Meta Ads,0,5,0,76,CA
+SHP-10796,D2C-0141,2026-07-13,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Meta Ads,0,5,0,80,AU
+SHP-10796,D2C-0141,2026-07-13,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Meta Ads,0,5,0,70,AU
+SHP-10797,D2C-0156,2026-07-26,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Organic Search,0,4,0,70,US
+SHP-10797,D2C-0156,2026-07-26,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,Organic Search,0,5,0,105,US
+SHP-10798,D2C-0302,2026-07-24,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,0,5,0,95,US
+SHP-10799,D2C-0230,2026-07-20,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,2,Organic Search,0,5,0,120,US
+SHP-10800,D2C-0103,2026-07-24,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Meta Ads,0,5,0,76,US
+SHP-10800,D2C-0103,2026-07-24,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,Meta Ads,0,4,0,68,US
+SHP-10801,D2C-0150,2026-07-03,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,2,TikTok Ads,0,5,0,88,US
+SHP-10801,D2C-0150,2026-07-03,HAR-OIL-03,Botanical Density Scalp Oil,Haircare,38.0,10.5,1,TikTok Ads,0,5,0,64,US
+SHP-10802,D2C-0091,2026-07-28,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,2,TikTok Ads,0,5,0,68,AU
+SHP-10803,D2C-0176,2026-07-06,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,Organic Search,0,5,0,68,US
+SHP-10803,D2C-0176,2026-07-06,SKN-CRM-03,Ceramide Barrier Repair Cream,Skincare,46.0,12.8,1,Organic Search,0,5,0,76,US
+SHP-10804,D2C-0286,2026-07-14,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,0,4,0,95,UK
+SHP-10805,D2C-0010,2026-07-03,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,TikTok Ads,0,5,0,95,US
+SHP-10805,D2C-0010,2026-07-03,HAR-OIL-03,Botanical Density Scalp Oil,Haircare,38.0,10.5,1,TikTok Ads,0,5,0,64,US
+SHP-10806,D2C-0360,2026-07-01,HAR-OIL-03,Botanical Density Scalp Oil,Haircare,38.0,10.5,1,Meta Ads,0,5,0,64,US
+SHP-10806,D2C-0360,2026-07-01,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Meta Ads,0,5,0,0,US
+SHP-10807,D2C-0055,2026-07-25,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Influencer,0,5,0,95,CA
+SHP-10808,D2C-0078,2026-07-11,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,Meta Ads,0,4,0,105,US
+SHP-10808,D2C-0078,2026-07-11,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,0,4,0,120,US
+SHP-10809,D2C-0261,2026-07-24,HAR-OIL-03,Botanical Density Scalp Oil,Haircare,38.0,10.5,2,Meta Ads,0,5,0,64,US
+SHP-10810,D2C-0128,2026-07-08,SKN-SRM-02,Niacinamide 10% Brightening Serum,Skincare,42.0,11.2,1,Influencer,0,5,0,92,US
+SHP-10810,D2C-0128,2026-07-08,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,Influencer,0,5,0,68,US
+SHP-10811,D2C-0240,2026-07-05,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,TikTok Ads,0,4,0,105,US
+SHP-10812,D2C-0057,2026-07-03,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Organic Search,0,5,0,80,US
+SHP-10813,D2C-0256,2026-07-21,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,2,TikTok Ads,0,5,0,88,US
+SHP-10813,D2C-0256,2026-07-21,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,TikTok Ads,0,4,0,0,US
+SHP-10814,D2C-0059,2026-07-22,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Meta Ads,0,4,0,0,US
+SHP-10815,D2C-0319,2026-07-28,SKN-CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,6.5,1,Meta Ads,0,4,0,110,UK
+SHP-10816,D2C-0133,2026-07-20,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,TikTok Ads,0,5,0,0,US
+SHP-10816,D2C-0133,2026-07-20,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,TikTok Ads,0,5,0,95,US
+SHP-10817,D2C-0011,2026-07-01,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,TikTok Ads,0,5,0,88,US
+SHP-10817,D2C-0011,2026-07-01,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,TikTok Ads,0,5,0,0,US
+SHP-10818,D2C-0054,2026-07-06,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Meta Ads,0,5,0,70,US
+SHP-10818,D2C-0054,2026-07-06,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Meta Ads,0,4,0,80,US
+SHP-10819,D2C-0210,2026-07-08,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Meta Ads,0,5,0,70,UK
+SHP-10820,D2C-0274,2026-07-12,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,1,Meta Ads,0,5,0,0,US
+SHP-10821,D2C-0339,2026-07-17,SUP-COLL-02,30-Day Marine Collagen Tub,Supplements,48.0,13.4,1,Organic Search,0,5,0,80,US
+SHP-10821,D2C-0339,2026-07-17,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,Organic Search,0,5,0,105,US
+SHP-10822,D2C-0355,2026-07-20,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,2,Organic Search,0,5,0,70,US
+SHP-10823,D2C-0218,2026-07-11,SKN-SRM-02,Niacinamide 10% Brightening Serum,Skincare,42.0,11.2,1,Meta Ads,0,5,0,92,US
+SHP-10824,D2C-0217,2026-07-04,SKN-SPF-04,Invisible Daily SPF 50,Skincare,30.0,8.4,1,TikTok Ads,0,4,0,68,US
+SHP-10824,D2C-0217,2026-07-04,SKN-CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,6.5,2,TikTok Ads,0,5,0,110,US
+SHP-10825,D2C-0047,2026-07-22,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Email,0,4,0,95,US
+SHP-10826,D2C-0209,2026-07-25,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Meta Ads,0,5,0,70,AU
+SHP-10827,D2C-0228,2026-07-12,SUP-MAG-04,Deep Sleep Magnesium Complex,Supplements,36.0,9.5,1,Meta Ads,0,5,0,70,UK
+SHP-10827,D2C-0228,2026-07-12,SUP-VIT-03,Daily Hair & Skin Gummies,Supplements,32.0,8.8,1,Meta Ads,0,5,0,105,UK
+SHP-10828,D2C-0157,2026-07-12,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Organic Search,0,4,0,95,US
+SHP-10829,D2C-0092,2026-07-06,HAR-CND-02,Argan Repair Conditioner,Haircare,26.0,7.5,1,Meta Ads,0,5,0,88,UK
+SHP-10830,D2C-0314,2026-07-08,HAR-MSK-08,Keratin Intensive Mask,Haircare,44.0,12.5,2,TikTok Ads,0,5,0,0,CA
+SHP-10831,D2C-0401,2026-07-13,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,10,5,0,120,US
+SHP-10832,D2C-0402,2026-07-13,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,5,0,85,US
+SHP-10833,D2C-0403,2026-07-20,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,4,0,85,US
+SHP-10834,D2C-0404,2026-07-19,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,2,Meta Ads,10,5,0,95,US
+SHP-10835,D2C-0405,2026-07-24,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,10,5,0,95,US
+SHP-10836,D2C-0406,2026-07-26,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,10,4,0,95,US
+SHP-10837,D2C-0407,2026-07-15,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,10,5,0,120,US
+SHP-10838,D2C-0408,2026-07-18,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,5,0,85,US
+SHP-10839,D2C-0409,2026-07-25,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,2,Meta Ads,10,5,0,120,US
+SHP-10840,D2C-0410,2026-07-17,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,4,0,85,US
+SHP-10841,D2C-0411,2026-07-14,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,5,0,85,US
+SHP-10842,D2C-0412,2026-07-05,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,10,4,0,120,US
+SHP-10843,D2C-0413,2026-07-30,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,2,Meta Ads,10,5,0,120,US
+SHP-10844,D2C-0414,2026-07-30,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,10,5,0,95,US
+SHP-10845,D2C-0415,2026-07-16,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,10,5,0,120,US
+SHP-10846,D2C-0416,2026-07-10,SKN-MINI-01,Glow Discovery Mini Kit,Skincare,16.0,4.8,1,Meta Ads,10,5,0,85,US
+SHP-10847,D2C-0417,2026-07-24,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,2,Meta Ads,10,5,0,120,US
+SHP-10848,D2C-0418,2026-07-20,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,2,Meta Ads,10,5,0,95,US
+SHP-10849,D2C-0419,2026-07-30,SUP-TRIAL-01,14-Day Marine Collagen Trial,Supplements,19.0,5.5,1,Meta Ads,10,5,0,120,US
+SHP-10850,D2C-0420,2026-07-27,HAR-SHP-01,Rosemary Scalp Shampoo,Haircare,24.0,6.9,1,Meta Ads,10,5,0,95,US

@@ -8,18 +8,27 @@ import certifi
 os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from html import escape as html_escape
 from itertools import combinations
-from typing import Literal
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from neo4j import GraphDatabase
 from pydantic import BaseModel, Field
 
+from auth import (
+    create_access_token,
+    ensure_store_access,
+    get_optional_user,
+    hash_password,
+    verify_password,
+)
 from graph_pipeline import (
+    ensure_store_indexes,
     ingest_store_orders,
     parse_orders_csv_text,
     parse_xlsx_bytes_to_csv_text,
@@ -41,13 +50,14 @@ async def lifespan(app: FastAPI):
         os.environ["NEO4J_URI"],
         auth=(os.environ["NEO4J_USERNAME"], os.environ["NEO4J_PASSWORD"]),
     )
+    ensure_store_indexes(driver)
     yield
     driver.close()
 
 
 app = FastAPI(
     title="D2C Gateway SKU & Bundle Intelligence API",
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
@@ -62,9 +72,12 @@ app.add_middleware(
 def resolve_store_id(
     store_id: str | None = Query(default=None),
     x_store_id: str | None = Header(default=None),
+    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> str:
     raw = (store_id or x_store_id or "default").strip()
-    return raw or "default"
+    target = raw or "default"
+    ensure_store_access(driver, target, user, allow_create=False)
+    return target
 
 
 def verify_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -100,15 +113,161 @@ class AttributionEventBody(BaseModel):
     revenue: float = Field(default=0.0, ge=0.0)
 
 
+class RegisterBody(BaseModel):
+    email: str = Field(min_length=3)
+    password: str = Field(min_length=6)
+    name: str = ""
+    role: Literal["merchant", "agency"] = "merchant"
+    store_id: str | None = None
+
+
+class LoginBody(BaseModel):
+    email: str = Field(min_length=3)
+    password: str = Field(min_length=1)
+
+
+class ShareStoreBody(BaseModel):
+    email: str = Field(min_length=3)
+    role: Literal["owner", "viewer"] = "viewer"
+
+
 @app.get("/health")
 def health():
     driver.verify_connectivity()
     return {"status": "ok"}
 
 
+def _user_stores(email: str) -> list[str]:
+    recs, _, _ = driver.execute_query(
+        """
+        MATCH (:User {email: $email})-[:CAN_ACCESS]->(s:Store)
+        RETURN s.store_id AS store_id
+        ORDER BY store_id ASC
+        """,
+        email=email.lower(),
+    )
+    return [r["store_id"] for r in recs]
+
+
+@app.post("/auth/register")
+def register_user(body: RegisterBody):
+    """Create a merchant or agency user account and optionally claim an initial store."""
+    email = body.email.strip().lower()
+    existing, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.email AS email",
+        email=email,
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    pw_hash = hash_password(body.password)
+    name = body.name.strip() or email.split("@")[0]
+    driver.execute_query(
+        """
+        CREATE (u:User {
+            email: $email,
+            name: $name,
+            role: $role,
+            password_hash: $pw_hash,
+            created_at: $created_at
+        })
+        """,
+        email=email,
+        name=name,
+        role=body.role,
+        pw_hash=pw_hash,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+
+    if body.store_id and body.store_id.strip():
+        sid = body.store_id.strip()
+        ensure_store_access(driver, sid, {"sub": email, "role": body.role}, allow_create=True)
+
+    token = create_access_token(email=email, role=body.role, name=name)
+    return {
+        "access_token": token,
+        "user": {"email": email, "name": name, "role": body.role},
+        "stores": _user_stores(email),
+    }
+
+
+@app.post("/auth/login")
+def login_user(body: LoginBody):
+    """Verify credentials and return a signed bearer token plus accessible stores."""
+    email = body.email.strip().lower()
+    recs, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role, u.password_hash AS pw_hash",
+        email=email,
+    )
+    if not recs or not verify_password(body.password, recs[0]["pw_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    u = recs[0].data()
+    token = create_access_token(email=u["email"], role=u["role"], name=u["name"])
+    return {
+        "access_token": token,
+        "user": {"email": u["email"], "name": u["name"], "role": u["role"]},
+        "stores": _user_stores(u["email"]),
+    }
+
+
+@app.get("/auth/me")
+def get_current_account(user: dict[str, Any] | None = Depends(get_optional_user)):
+    """Return current authenticated user and accessible stores."""
+    if not user:
+        return {"authenticated": False, "user": None, "stores": []}
+    return {
+        "authenticated": True,
+        "user": {"email": user["sub"], "name": user.get("name", ""), "role": user.get("role", "merchant")},
+        "stores": _user_stores(user["sub"]),
+    }
+
+
+@app.post("/stores/{store_id}/share")
+def share_store(
+    store_id: str,
+    body: ShareStoreBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Grant another registered user access to a store."""
+    ensure_store_access(driver, store_id, user, allow_create=False)
+    target_email = body.email.strip().lower()
+    target_recs, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.email AS email",
+        email=target_email,
+    )
+    if not target_recs:
+        raise HTTPException(status_code=404, detail=f"User '{target_email}' not found.")
+    driver.execute_query(
+        """
+        MATCH (u:User {email: $email})
+        MERGE (s:Store {store_id: $store_id})
+        MERGE (u)-[r:CAN_ACCESS]->(s)
+        SET r.role = $role
+        """,
+        email=target_email,
+        store_id=store_id,
+        role=body.role,
+    )
+    return {"status": "ok", "store_id": store_id, "shared_with": target_email, "role": body.role}
+
+
 @app.get("/stores")
-def list_stores():
-    """List stores present in the graph with product and customer counts."""
+def list_stores(user: dict[str, Any] | None = Depends(get_optional_user)):
+    """List stores accessible to the current user (or all stores in open dev mode)."""
+    if user and user.get("role") != "admin":
+        query = """
+        MATCH (:User {email: $email})-[:CAN_ACCESS]->(s:Store)
+        OPTIONAL MATCH (p:Product)
+        WHERE coalesce(p.store_id, 'default') = s.store_id
+        OPTIONAL MATCH (c:Customer)
+        WHERE coalesce(c.store_id, 'default') = s.store_id
+        RETURN s.store_id AS store_id, count(DISTINCT p) AS products, count(DISTINCT c) AS customers
+        ORDER BY store_id ASC
+        """
+        records, _, _ = driver.execute_query(query, email=user["sub"])
+        return [r.data() for r in records]
+
     query = """
     MATCH (p:Product)
     WITH coalesce(p.store_id, 'default') AS store_id, count(p) AS products
@@ -170,6 +329,8 @@ def get_gateway_skus(
         p.avg_rating AS avg_rating,
         p.inventory_qty AS inventory_qty,
         coalesce(p.toxic_warning, false) AS toxic_warning,
+        round(coalesce(p.max_cpa_first_order, p.margin, p.price * 0.65), 2) AS max_cpa_first_order,
+        round(coalesce(p.max_cpa_ltv, coalesce(p.avg_first_buyer_ltv, p.price) * coalesce(p.margin_pct, 0.65)), 2) AS max_cpa_ltv,
         repeat_transitions_triggered,
         first_order_transitions,
         downstream_revenue,
@@ -770,6 +931,195 @@ def get_revenue_opportunity(store_id: str = Depends(resolve_store_id)):
     }
 
 
+@app.get("/insights/cohort-compare")
+def get_cohort_comparison(
+    window_days: int = Query(default=60, ge=7, le=365),
+    store_id: str = Depends(resolve_store_id),
+):
+    """Compare recent window vs prior window performance from the OrderLine ledger."""
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (o:OrderLine)
+        WHERE (o.store_id = $store_id OR (o.store_id IS NULL AND $store_id = 'default'))
+          AND coalesce(o.is_returned, false) = false
+        RETURN o.order_id AS order_id,
+               o.customer_id AS customer_id,
+               o.order_date AS order_date,
+               o.price * o.qty AS line_rev
+        """,
+        store_id=store_id,
+    )
+    rows = [r.data() for r in records]
+    if not rows:
+        return {"window_days": window_days, "recent": {}, "prior": {}, "deltas": {}}
+
+    max_dt = max(date.fromisoformat(r["order_date"][:10]) for r in rows)
+    recent_start = max_dt - timedelta(days=window_days - 1)
+    prior_end = recent_start - timedelta(days=1)
+    prior_start = prior_end - timedelta(days=window_days - 1)
+
+    def summarize(start_d: date, end_d: date) -> dict[str, Any]:
+        orders: dict[str, float] = defaultdict(float)
+        cust_orders: dict[str, set[str]] = defaultdict(set)
+        for r in rows:
+            d = date.fromisoformat(r["order_date"][:10])
+            if start_d <= d <= end_d:
+                orders[r["order_id"]] += float(r["line_rev"])
+                cust_orders[r["customer_id"]].add(r["order_id"])
+        order_cnt = len(orders)
+        cust_cnt = len(cust_orders)
+        rev = round(sum(orders.values()), 2)
+        repeat_custs = sum(1 for oids in cust_orders.values() if len(oids) >= 2)
+        return {
+            "start_date": start_d.isoformat(),
+            "end_date": end_d.isoformat(),
+            "orders": order_cnt,
+            "customers": cust_cnt,
+            "revenue": rev,
+            "aov": round(rev / order_cnt, 2) if order_cnt else 0.0,
+            "repeat_rate": round(repeat_custs / cust_cnt, 4) if cust_cnt else 0.0,
+        }
+
+    recent = summarize(recent_start, max_dt)
+    prior = summarize(prior_start, prior_end)
+
+    def pct_delta(cur: float, prev: float) -> float:
+        if prev <= 0:
+            return 0.0
+        return round((cur - prev) / prev, 4)
+
+    return {
+        "window_days": window_days,
+        "recent": recent,
+        "prior": prior,
+        "deltas": {
+            "revenue_pct": pct_delta(recent["revenue"], prior["revenue"]),
+            "orders_pct": pct_delta(recent["orders"], prior["orders"]),
+            "aov_pct": pct_delta(recent["aov"], prior["aov"]),
+            "repeat_rate_pts": round(recent["repeat_rate"] - prior["repeat_rate"], 4),
+        },
+    }
+
+
+@app.get("/insights/upgrades")
+def get_size_tier_upgrades(
+    limit: int = 10,
+    store_id: str = Depends(resolve_store_id),
+):
+    """Detect entry/mini/lower-tier SKUs that graduate buyers into higher-priced SKUs."""
+    query = f"""
+    MATCH (later:Product)-[f:FOLLOWED_FROM]->(earlier:Product)
+    WHERE {STORE_FILTER_P.replace('p.', 'earlier.')}
+      AND later.price > earlier.price
+      AND (later.category = earlier.category OR earlier.price <= 25.0)
+    RETURN
+        earlier.sku AS from_sku,
+        earlier.name AS from_name,
+        earlier.category AS category,
+        earlier.price AS from_price,
+        later.sku AS to_sku,
+        later.name AS to_name,
+        later.price AS to_price,
+        round(later.price - earlier.price, 2) AS price_lift,
+        f.transitions AS transitions,
+        f.median_days_between AS median_days
+    ORDER BY f.transitions DESC, price_lift DESC
+    LIMIT $limit
+    """
+    records, _, _ = driver.execute_query(query, store_id=store_id, limit=limit)
+    return [r.data() for r in records]
+
+
+@app.get("/exports/audit-report")
+def export_audit_report(
+    format: Literal["html", "json"] = "html",
+    store_id: str = Depends(resolve_store_id),
+):
+    """Generate a client-ready Executive Merchandising & Repeat-Revenue Audit Report."""
+    skus = get_gateway_skus(limit=5, sort_by="gateway_score", store_id=store_id)
+    bundles = get_bundle_opportunities(min_score=0.2, limit=8, store_id=store_id)
+    kits = get_routine_kits(limit=3, store_id=store_id)
+    channels = get_channel_roi(store_id=store_id)
+    upgrades = get_size_tier_upgrades(limit=5, store_id=store_id)
+    opportunity = get_revenue_opportunity(store_id=store_id)
+    segments = get_customer_segments(limit=10, store_id=store_id)
+
+    payload = {
+        "store_id": store_id,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "opportunity": opportunity,
+        "segments": segments.get("summary", {}),
+        "top_gateway_skus": skus,
+        "missed_bundles": [b for b in bundles if b["insight_type"] == "hidden_cross_order_bundle"][:5],
+        "routine_kits": kits,
+        "channels": channels,
+        "upgrade_paths": upgrades,
+    }
+    if format == "json":
+        return payload
+
+    summary = payload["segments"]
+    esc = html_escape
+    sku_rows = "".join(
+        f"<tr><td>{esc(s['name'])} ({esc(s['sku'])})</td>"
+        f"<td>{round(s['first_order_repeat_rate'] * 100)}%</td>"
+        f"<td>${s['avg_first_buyer_ltv']:.2f}</td>"
+        f"<td>${s['max_cpa_ltv']:.2f}</td></tr>"
+        for s in skus
+    )
+    bundle_rows = "".join(
+        f"<tr><td>{esc(b['product_a'])} + {esc(b['product_b'])}</td>"
+        f"<td>${b['suggested_bundle_price']:.2f}</td>"
+        f"<td>${b['bundle_margin']:.2f}</td>"
+        f"<td>{b['same_cart_orders']}</td></tr>"
+        for b in payload["missed_bundles"]
+    )
+    channel_rows = "".join(
+        f"<tr><td>{esc(c['channel'])}</td><td>{c['customers']}</td>"
+        f"<td>{round(c['vip_rate'] * 100)}%</td>"
+        f"<td>{c['avg_discount_pct']}%</td><td>${c['avg_ltv']:.2f}</td></tr>"
+        for c in channels
+    )
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Repeat Revenue &amp; Graph Audit — {esc(store_id)}</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #17211d; max-width: 900px; margin: 32px auto; padding: 0 20px; line-height: 1.5; }}
+  h1 {{ margin-bottom: 4px; }} .muted {{ color: #5b6963; font-size: 14px; }}
+  .kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }}
+  .card {{ border: 1px solid #dde4e0; border-radius: 12px; padding: 14px; background: #f9fbfa; }}
+  .val {{ font-size: 22px; font-weight: 700; color: #1f5c45; }}
+  table {{ width: 100%; border-collapse: collapse; margin: 12px 0 28px; font-size: 14px; }}
+  th, td {{ border-bottom: 1px solid #dde4e0; padding: 8px 10px; text-align: left; }}
+  th {{ background: #f4f6f5; font-size: 12px; color: #5b6963; }}
+  @media print {{ body {{ margin: 0; }} }}
+</style>
+</head>
+<body>
+  <h1>Repeat Revenue &amp; Graph Audit: {esc(store_id)}</h1>
+  <p class="muted">Generated {esc(payload['generated_at'][:10])} · {summary.get('total_customers', 0)} customers analyzed</p>
+  <div class="kpis">
+    <div class="card"><div>Est. Upside</div><div class="val">+${opportunity['total_opportunity']:.2f}</div></div>
+    <div class="card"><div>Avg Customer LTV</div><div class="val">${summary.get('avg_ltv', 0):.2f}</div></div>
+    <div class="card"><div>VIP Repeat Buyers</div><div class="val">{summary.get('vip_repeat_count', 0)}</div></div>
+    <div class="card"><div>High Churn Risk</div><div class="val">{summary.get('high_churn_count', 0)}</div></div>
+  </div>
+  <h2>1. Top Ad-Entry Gateway SKUs &amp; Max Profitable CPA</h2>
+  <table><thead><tr><th>Product</th><th>1st-Order Repeat</th><th>Avg Buyer LTV</th><th>Max LTV CPA</th></tr></thead><tbody>{sku_rows}</tbody></table>
+  <h2>2. Top Missed Cross-Order Bundles (12% Off Offer)</h2>
+  <table><thead><tr><th>Bundle Pair</th><th>Offer Price</th><th>Net Margin</th><th>Same-Cart Orders</th></tr></thead><tbody>{bundle_rows or '<tr><td colspan="4">No missed bundles detected.</td></tr>'}</tbody></table>
+  <h2>3. Acquisition Channel &amp; Promo ROI</h2>
+  <table><thead><tr><th>Channel</th><th>Buyers</th><th>VIP Rate</th><th>Avg Discount</th><th>Avg LTV</th></tr></thead><tbody>{channel_rows or '<tr><td colspan="5">No channel attribution data.</td></tr>'}</tbody></table>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=html,
+        headers={"Content-Disposition": f'inline; filename="audit-report-{store_id}.html"'},
+    )
+
+
 def _to_csv_text(fieldnames: list[str], rows: list[dict]) -> str:
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=fieldnames)
@@ -895,24 +1245,30 @@ def parse_excel_upload(body: ExcelParseBody):
 @app.post("/ingest/csv", dependencies=[Depends(verify_api_key)])
 async def ingest_orders_csv(
     request: Request,
-    store_id: str = Depends(resolve_store_id),
+    store_id: str | None = Query(default=None),
+    x_store_id: str | None = Header(default=None),
     mode: Literal["replace", "append"] = Query(default="replace"),
+    user: dict[str, Any] | None = Depends(get_optional_user),
 ):
     """Ingest order line-item CSV in replace or append mode and refresh store analytics."""
     content_type = (request.headers.get("content-type") or "").lower()
+    fallback_store = (store_id or (x_store_id if isinstance(x_store_id, str) else None) or "default").strip() or "default"
     column_mapping: dict[str, str] | None = None
-    ingest_mode = mode
+    ingest_mode = mode if isinstance(mode, str) else "replace"
     if "application/json" in content_type:
         payload_json = await request.json()
         body = CsvIngestBody(**payload_json)
         csv_text = body.csv_text
-        target_store = body.store_id.strip() or store_id
+        target_store = body.store_id.strip() or fallback_store
         column_mapping = body.column_mapping
         ingest_mode = body.mode
     else:
         raw_bytes = await request.body()
         csv_text = raw_bytes.decode("utf-8")
-        target_store = store_id
+        target_store = fallback_store
+
+    current_user = user if isinstance(user, dict) else None
+    ensure_store_access(driver, target_store, current_user, allow_create=True)
 
     try:
         rows, parse_stats = parse_orders_csv_text(
@@ -956,8 +1312,14 @@ def trigger_gds_pipeline(store_id: str = Depends(resolve_store_id)):
 
 
 @app.post("/attribution/events", dependencies=[Depends(verify_api_key)])
-def record_attribution_event(body: AttributionEventBody):
+def record_attribution_event(
+    body: AttributionEventBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
     """Record an impression, click, or conversion attributed to a merchandising insight."""
+    target_store = body.store_id.strip() or "default"
+    current_user = user if isinstance(user, dict) else None
+    ensure_store_access(driver, target_store, current_user, allow_create=True)
     event_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
     query = """
@@ -976,7 +1338,7 @@ def record_attribution_event(body: AttributionEventBody):
     records, _, _ = driver.execute_query(
         query,
         event_id=event_id,
-        store_id=body.store_id.strip() or "default",
+        store_id=target_store,
         event_type=body.event_type,
         source=body.source,
         sku=body.sku.upper() if body.sku else None,

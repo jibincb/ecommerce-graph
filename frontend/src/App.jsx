@@ -4,11 +4,14 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  FileText,
   Loader2,
+  LogOut,
   RefreshCw,
   ShoppingCart,
   TrendingUp,
   Upload,
+  User,
 } from "lucide-react";
 import {
   autoMapColumns,
@@ -76,6 +79,38 @@ function saveStoreMapping(storeId, mapping) {
   }
 }
 
+function loadAuthToken() {
+  try {
+    return localStorage.getItem("auth_token") || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveAuthToken(token) {
+  try {
+    if (token) localStorage.setItem("auth_token", token);
+    else localStorage.removeItem("auth_token");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+async function openWithAuth(url, token) {
+  if (!token) {
+    window.open(url, "_blank");
+    return;
+  }
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  window.open(objUrl, "_blank");
+  setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+}
+
 function downloadTemplateCsv() {
   const blob = new Blob([CSV_TEMPLATE], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -90,7 +125,11 @@ export default function App() {
   const [urlInput, setUrlInput] = useState(ENV_API_URL || "http://127.0.0.1:8000");
   const [apiUrl, setApiUrl] = useState(cleanUrl(urlInput));
   const [apiKey, setApiKey] = useState("");
+  const [authToken, setAuthToken] = useState(loadAuthToken);
+  const [authUser, setAuthUser] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
   const [storeId, setStoreId] = useState("default");
+  const [windowDays, setWindowDays] = useState(60);
   const [sortBy, setSortBy] = useState("gateway_score");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -98,7 +137,7 @@ export default function App() {
   const [result, setResult] = useState({ key: null, error: "" });
   const [slowKey, setSlowKey] = useState(null);
 
-  const requestKey = `${apiUrl}|${storeId}|${sortBy}|${reloadKey}`;
+  const requestKey = `${apiUrl}|${storeId}|${sortBy}|${windowDays}|${authToken}|${reloadKey}`;
   const settled = result.key === requestKey;
   const loading = Boolean(apiUrl) && !settled;
   const wakingUp = loading && slowKey === requestKey;
@@ -117,15 +156,17 @@ export default function App() {
   useEffect(() => {
     if (!apiUrl) return;
 
-    const key = `${apiUrl}|${storeId}|${sortBy}|${reloadKey}`;
+    const key = `${apiUrl}|${storeId}|${sortBy}|${windowDays}|${authToken}|${reloadKey}`;
     const controller = new AbortController();
     const wakeTimer = setTimeout(() => setSlowKey(key), 3500);
     const qs = `store_id=${encodeURIComponent(storeId)}`;
+    const reqHeaders = authToken ? { Authorization: `Bearer ${authToken}` } : {};
 
     const get = async (path) => {
       const sep = path.includes("?") ? "&" : "?";
       const res = await fetch(`${apiUrl}${path}${sep}${qs}`, {
         signal: controller.signal,
+        headers: reqHeaders,
       });
       if (!res.ok) throw new Error(`${path} returned status ${res.status}`);
       return res.json();
@@ -142,8 +183,13 @@ export default function App() {
       get("/channels"),
       get("/customers/future-vips"),
       get("/insights/opportunity"),
-      fetch(`${apiUrl}/stores`, { signal: controller.signal }).then((r) =>
+      get(`/insights/cohort-compare?window_days=${windowDays}`),
+      get("/insights/upgrades"),
+      fetch(`${apiUrl}/stores`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
         r.ok ? r.json() : [{ store_id: storeId }]
+      ),
+      fetch(`${apiUrl}/auth/me`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
+        r.ok ? r.json() : { authenticated: false, user: null }
       ),
     ])
       .then(
@@ -158,8 +204,12 @@ export default function App() {
           channels,
           futureVips,
           opportunity,
+          cohortCompare,
+          upgrades,
           stores,
+          meData,
         ]) => {
+          setAuthUser(meData?.authenticated ? meData.user : null);
           setLiveData({
             skus: skusData,
             bundles,
@@ -171,6 +221,8 @@ export default function App() {
             channels,
             futureVips,
             opportunity,
+            cohortCompare,
+            upgrades,
             stores,
           });
           setResult({ key, error: "" });
@@ -189,7 +241,7 @@ export default function App() {
       clearTimeout(wakeTimer);
       controller.abort();
     };
-  }, [apiUrl, storeId, sortBy, reloadKey]);
+  }, [apiUrl, storeId, sortBy, windowDays, authToken, reloadKey]);
 
   const connect = (event) => {
     event.preventDefault();
@@ -251,11 +303,52 @@ export default function App() {
               <Upload className="h-4 w-4" />
               Import CSV
             </button>
+
+            {authUser ? (
+              <button
+                type="button"
+                onClick={() => {
+                  saveAuthToken("");
+                  setAuthToken("");
+                  setAuthUser(null);
+                  setReloadKey((k) => k + 1);
+                }}
+                title={`Signed in as ${authUser.email}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs font-semibold hover:border-pine"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                {authUser.name || authUser.email}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-pine"
+              >
+                <User className="h-3.5 w-3.5" />
+                Account
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {authOpen && !authUser && (
+          <AuthPanel
+            apiUrl={apiUrl}
+            storeId={storeId}
+            onAuthenticated={(token, user, stores) => {
+              saveAuthToken(token);
+              setAuthToken(token);
+              setAuthUser(user);
+              setAuthOpen(false);
+              if (stores?.length) setStoreId(stores[0]);
+              setReloadKey((k) => k + 1);
+            }}
+            onClose={() => setAuthOpen(false)}
+          />
+        )}
         {!ENV_API_URL && (
           <form onSubmit={connect} className="flex flex-wrap items-center gap-2">
             <label htmlFor="api-url" className="text-sm font-medium">
@@ -331,6 +424,7 @@ export default function App() {
             <CsvImportCard
               apiUrl={apiUrl}
               apiKey={apiKey}
+              authToken={authToken}
               storeId={storeId}
               onStoreIngested={handleStoreIngested}
             />
@@ -367,6 +461,19 @@ export default function App() {
                   className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-pine-dark hover:bg-mint"
                 >
                   See what to offer next
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openWithAuth(
+                      `${apiUrl}/exports/audit-report?store_id=${encodeURIComponent(storeId)}&format=html`,
+                      authToken
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
+                >
+                  <FileText className="h-4 w-4" />
+                  Audit report
                 </button>
                 <button
                   type="button"
@@ -441,12 +548,17 @@ export default function App() {
                 sortBy={sortBy}
                 onSortChange={setSortBy}
                 apiUrl={apiUrl}
+                authToken={authToken}
                 storeId={storeId}
                 reloadKey={reloadKey}
               />
             )}
             {tab === "bundles" && (
-              <Bundles bundles={liveData.bundles || []} kits={liveData.kits || []} />
+              <Bundles
+                bundles={liveData.bundles || []}
+                kits={liveData.kits || []}
+                upgrades={liveData.upgrades || []}
+              />
             )}
             {tab === "replenishment" && (
               <Replenishment items={liveData.replenishment || []} />
@@ -457,7 +569,11 @@ export default function App() {
                 segments={liveData.segments || { summary: {}, at_risk_customers: [] }}
                 channels={liveData.channels || []}
                 futureVips={liveData.futureVips || []}
+                cohortCompare={liveData.cohortCompare}
+                windowDays={windowDays}
+                onWindowChange={setWindowDays}
                 apiUrl={apiUrl}
+                authToken={authToken}
                 storeId={storeId}
               />
             )}
@@ -465,6 +581,7 @@ export default function App() {
               <Operations
                 apiUrl={apiUrl}
                 apiKey={apiKey}
+                authToken={authToken}
                 storeId={storeId}
                 skus={skus}
                 attribution={liveData.attribution}
@@ -487,7 +604,129 @@ function Empty({ children }) {
   );
 }
 
-function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
+function AuthPanel({ apiUrl, storeId, onAuthenticated, onClose }) {
+  const [mode, setMode] = useState("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("merchant");
+  const [claimStore, setClaimStore] = useState(storeId || "default");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      const endpoint = mode === "register" ? "/auth/register" : "/auth/login";
+      const payload =
+        mode === "register"
+          ? { email, password, name, role, store_id: claimStore }
+          : { email, password };
+      const res = await fetch(`${apiUrl}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
+      onAuthenticated(data.access_token, data.user, data.stores);
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-2xl border border-line bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold">
+          {mode === "register" ? "Create merchant or agency account" : "Sign in to your workspace"}
+        </h2>
+        <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={() => setMode(mode === "login" ? "register" : "login")}
+            className="font-semibold text-pine hover:underline"
+          >
+            {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
+          </button>
+          <button type="button" onClick={onClose} className="text-muted hover:text-ink">
+            Close
+          </button>
+        </div>
+      </div>
+      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="text-xs font-medium text-muted">
+          Email
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1 block w-48 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+          />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Password
+          <input
+            type="password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="mt-1 block w-40 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+          />
+        </label>
+        {mode === "register" && (
+          <>
+            <label className="text-xs font-medium text-muted">
+              Name
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1 block w-36 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+              />
+            </label>
+            <label className="text-xs font-medium text-muted">
+              Role
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="mt-1 block rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+              >
+                <option value="merchant">Merchant</option>
+                <option value="agency">Agency</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-muted">
+              Claim store ID
+              <input
+                type="text"
+                value={claimStore}
+                onChange={(e) => setClaimStore(e.target.value)}
+                className="mt-1 block w-32 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
+              />
+            </label>
+          </>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded-lg bg-pine px-4 py-1.5 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-50"
+        >
+          {busy ? "Working..." : mode === "register" ? "Create account" : "Sign in"}
+        </button>
+      </form>
+      {err && <p className="mt-2 text-xs font-medium text-red-700">{err}</p>}
+    </section>
+  );
+}
+
+function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) {
   const [targetStore, setTargetStore] = useState(storeId || "default");
   const [importMode, setImportMode] = useState("replace");
   const [preset, setPreset] = useState("auto");
@@ -520,6 +759,7 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
         const buffer = await file.arrayBuffer();
         const headers = { "Content-Type": "application/json" };
         if (apiKey) headers["X-API-Key"] = apiKey;
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
         const res = await fetch(`${apiUrl}/ingest/parse-excel`, {
           method: "POST",
           headers,
@@ -571,6 +811,7 @@ function CsvImportCard({ apiUrl, apiKey, storeId, onStoreIngested }) {
       const store = targetStore.trim() || "default";
       const headers = { "Content-Type": "application/json" };
       if (apiKey) headers["X-API-Key"] = apiKey;
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
       const res = await fetch(`${apiUrl}/ingest/csv`, {
         method: "POST",
@@ -878,6 +1119,7 @@ function Products({
   sortBy,
   onSortChange,
   apiUrl,
+  authToken,
   storeId,
   reloadKey,
 }) {
@@ -959,6 +1201,7 @@ function Products({
                       {p.category}, {money(p.price)} · {percent(p.margin_pct)} margin
                       {p.first_order_repeat_rate > 0 &&
                         ` · ${percent(p.first_order_repeat_rate)} 1st-order repeat`}
+                      {p.max_cpa_ltv > 0 && ` · ${money(p.max_cpa_ltv)} max CPA`}
                       {p.avg_rating != null && ` · ${p.avg_rating}★`}
                     </span>
                   </span>
@@ -988,15 +1231,17 @@ function Products({
 
       <div ref={panel} id="next-offer" className="space-y-4 scroll-mt-4 lg:sticky lg:top-4">
         <NextOffer
-          key={`${selected.sku}-${apiUrl}-${storeId}-${reloadKey}`}
+          key={`${selected.sku}-${apiUrl}-${storeId}-${authToken}-${reloadKey}`}
           product={selected}
           apiUrl={apiUrl}
+          authToken={authToken}
           storeId={storeId}
         />
         <ProductGraphExplorer
-          key={`graph-${selected.sku}-${apiUrl}-${storeId}-${reloadKey}`}
+          key={`graph-${selected.sku}-${apiUrl}-${storeId}-${authToken}-${reloadKey}`}
           sku={selected.sku}
           apiUrl={apiUrl}
+          authToken={authToken}
           storeId={storeId}
           onPickSku={pick}
         />
@@ -1004,6 +1249,7 @@ function Products({
           skus={skus}
           selectedSku={selected.sku}
           apiUrl={apiUrl}
+          authToken={authToken}
           storeId={storeId}
         />
       </div>
@@ -1011,20 +1257,23 @@ function Products({
   );
 }
 
-function ProductGraphExplorer({ sku, apiUrl, storeId, onPickSku }) {
+function ProductGraphExplorer({ sku, apiUrl, authToken, storeId, onPickSku }) {
   const [journey, setJourney] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     fetch(
       `${apiUrl}/journeys/${encodeURIComponent(sku)}?store_id=${encodeURIComponent(storeId)}`,
-      { signal: controller.signal }
+      {
+        signal: controller.signal,
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      }
     )
       .then((r) => (r.ok ? r.json() : null))
       .then(setJourney)
       .catch(() => {});
     return () => controller.abort();
-  }, [sku, apiUrl, storeId]);
+  }, [sku, apiUrl, authToken, storeId]);
 
   if (!journey) return null;
 
@@ -1153,7 +1402,7 @@ function ProductGraphExplorer({ sku, apiUrl, storeId, onPickSku }) {
   );
 }
 
-function NextOffer({ product, apiUrl, storeId }) {
+function NextOffer({ product, apiUrl, authToken, storeId }) {
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -1161,7 +1410,10 @@ function NextOffer({ product, apiUrl, storeId }) {
     const controller = new AbortController();
     fetch(
       `${apiUrl}/recommend/${encodeURIComponent(product.sku)}?store_id=${encodeURIComponent(storeId)}`,
-      { signal: controller.signal }
+      {
+        signal: controller.signal,
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      }
     )
       .then((res) => {
         if (!res.ok) throw new Error(res.status);
@@ -1172,7 +1424,7 @@ function NextOffer({ product, apiUrl, storeId }) {
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [apiUrl, storeId, product.sku]);
+  }, [apiUrl, authToken, storeId, product.sku]);
 
   const nextOrders = (result?.top_next_order_skus || []).filter((n) => n.sku);
   const pairs = (result?.top_bundles || []).filter((b) => b.sku);
@@ -1228,7 +1480,7 @@ function NextOffer({ product, apiUrl, storeId }) {
   );
 }
 
-function CartUpsellSimulator({ skus, selectedSku, apiUrl, storeId }) {
+function CartUpsellSimulator({ skus, selectedSku, apiUrl, authToken, storeId }) {
   const [cartSkus, setCartSkus] = useState([selectedSku]);
   const [liveRecs, setLiveRecs] = useState({ key: "", items: [] });
 
@@ -1241,14 +1493,16 @@ function CartUpsellSimulator({ skus, selectedSku, apiUrl, storeId }) {
     });
   };
 
-  const cartKey = `${apiUrl}|${storeId}|${cartSkus.join(",")}`;
+  const cartKey = `${apiUrl}|${storeId}|${authToken}|${cartSkus.join(",")}`;
   const busy = liveRecs.key !== cartKey;
 
   useEffect(() => {
     const controller = new AbortController();
+    const headers = { "Content-Type": "application/json" };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
     fetch(`${apiUrl}/recommend/cart?store_id=${encodeURIComponent(storeId)}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ skus: cartSkus, store_id: storeId, limit: 3 }),
       signal: controller.signal,
     })
@@ -1258,7 +1512,7 @@ function CartUpsellSimulator({ skus, selectedSku, apiUrl, storeId }) {
         if (!controller.signal.aborted) setLiveRecs({ key: cartKey, items: [] });
       });
     return () => controller.abort();
-  }, [cartKey, cartSkus, apiUrl, storeId]);
+  }, [cartKey, cartSkus, apiUrl, authToken, storeId]);
 
   const recs = liveRecs.items;
 
@@ -1334,13 +1588,55 @@ function Suggestions({ title, items, empty }) {
   );
 }
 
-function Bundles({ bundles, kits }) {
+function Bundles({ bundles, kits, upgrades }) {
   const [hiddenOnly, setHiddenOnly] = useState(false);
   const isHidden = (b) => b.insight_type === "hidden_cross_order_bundle";
   const shown = hiddenOnly ? bundles.filter(isHidden) : bundles;
 
   return (
     <div className="space-y-8">
+      {upgrades.length > 0 && (
+        <section>
+          <h2 className="text-base font-bold">Entry → Full-Size Upgrade Paths</h2>
+          <p className="mt-1 mb-4 text-sm text-muted">
+            Lower-priced starter SKUs that graduate buyers into higher-ticket products in later orders.
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
+                <tr>
+                  <th className="px-4 py-3">Entry SKU</th>
+                  <th className="px-4 py-3">Upgrades to</th>
+                  <th className="px-4 py-3">Buyers</th>
+                  <th className="px-4 py-3">Timing</th>
+                  <th className="px-4 py-3 text-right">Order lift</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {upgrades.slice(0, 6).map((u) => (
+                  <tr key={`${u.from_sku}-${u.to_sku}`}>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold">{u.from_name}</span>{" "}
+                      <span className="text-xs text-muted">({money(u.from_price)})</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-pine-dark">{u.to_name}</span>{" "}
+                      <span className="text-xs text-muted">({money(u.to_price)})</span>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{u.transitions}x</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {u.median_days ? `Day ${Math.round(u.median_days)}` : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-pine tabular-nums">
+                      +{money(u.price_lift)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {kits.length > 0 && (
         <section>
           <h2 className="text-base font-bold">3-Step Routine Kits</h2>
@@ -1502,19 +1798,75 @@ function Replenishment({ items }) {
   );
 }
 
-function Groups({ personas, segments, channels, futureVips, apiUrl, storeId }) {
+function Groups({
+  personas,
+  segments,
+  channels,
+  futureVips,
+  cohortCompare,
+  windowDays,
+  onWindowChange,
+  apiUrl,
+  authToken,
+  storeId,
+}) {
   const summary = segments?.summary || {};
   const atRisk = segments?.at_risk_customers || [];
+  const recentCohort = cohortCompare?.recent || {};
+  const priorCohort = cohortCompare?.prior || {};
+  const deltas = cohortCompare?.deltas || {};
 
   const exportPersonaAudience = (personaId) => {
-    window.open(
+    openWithAuth(
       `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&persona_id=${personaId}&format=csv`,
-      "_blank"
+      authToken
     );
   };
 
   return (
     <div className="space-y-8">
+      {recentCohort.orders > 0 && (
+        <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold">Cohort window comparison</h2>
+              <p className="text-xs text-muted">
+                {recentCohort.start_date} – {recentCohort.end_date} vs prior {windowDays} days ({priorCohort.start_date} – {priorCohort.end_date})
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium text-muted">
+              Window
+              <select
+                value={windowDays}
+                onChange={(e) => onWindowChange(Number(e.target.value))}
+                className="rounded-lg border border-line bg-page px-2.5 py-1 text-sm font-semibold text-ink"
+              >
+                <option value={30}>30 days</option>
+                <option value={60}>60 days</option>
+                <option value={90}>90 days</option>
+              </select>
+            </label>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            {[
+              ["Revenue", money(recentCohort.revenue), `${Math.round((deltas.revenue_pct || 0) * 100)}% vs prior`],
+              ["Orders", recentCohort.orders, `${Math.round((deltas.orders_pct || 0) * 100)}% vs prior`],
+              ["AOV", money(recentCohort.aov), `${Math.round((deltas.aov_pct || 0) * 100)}% vs prior`],
+              [
+                "Repeat buyer rate",
+                percent(recentCohort.repeat_rate),
+                `${deltas.repeat_rate_pts >= 0 ? "+" : ""}${Math.round((deltas.repeat_rate_pts || 0) * 100)} pts vs prior`,
+              ],
+            ].map(([lbl, val, delta]) => (
+              <div key={lbl} className="rounded-xl border border-line bg-page p-3.5">
+                <p className="text-xs text-muted">{lbl}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums">{val}</p>
+                <p className="text-xs font-medium text-pine-dark">{delta}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Total customers", summary.total_customers ?? 0, `${money(summary.avg_ltv)} avg LTV`],
@@ -1713,6 +2065,7 @@ function Groups({ personas, segments, channels, futureVips, apiUrl, storeId }) {
 function Operations({
   apiUrl,
   apiKey,
+  authToken,
   storeId,
   skus,
   attribution,
@@ -1730,6 +2083,7 @@ function Operations({
   const authHeaders = () => {
     const h = { "Content-Type": "application/json" };
     if (apiKey) h["X-API-Key"] = apiKey;
+    if (authToken) h.Authorization = `Bearer ${authToken}`;
     return h;
   };
 
@@ -1786,23 +2140,24 @@ function Operations({
       <CsvImportCard
         apiUrl={apiUrl}
         apiKey={apiKey}
+        authToken={authToken}
         storeId={storeId}
         onStoreIngested={onStoreIngested}
       />
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 className="text-base font-bold">One-click marketing exports</h2>
+          <h2 className="text-base font-bold">One-click marketing &amp; audit exports</h2>
           <p className="mt-1 text-sm text-muted">
-            Push graph insights straight into Klaviyo post-purchase flows or Meta lookalike audiences.
+            Push graph insights into Klaviyo/Meta or print a client-ready Executive Audit Report.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() =>
-                window.open(
+                openWithAuth(
                   `${apiUrl}/exports/klaviyo?store_id=${encodeURIComponent(storeId)}&format=csv`,
-                  "_blank"
+                  authToken
                 )
               }
               className="inline-flex items-center gap-2 rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark"
@@ -1813,15 +2168,28 @@ function Operations({
             <button
               type="button"
               onClick={() =>
-                window.open(
+                openWithAuth(
                   `${apiUrl}/exports/meta-audiences?store_id=${encodeURIComponent(storeId)}&format=csv`,
-                  "_blank"
+                  authToken
                 )
               }
               className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-pine"
             >
               <Download className="h-4 w-4" />
               Meta audience seed CSV
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                openWithAuth(
+                  `${apiUrl}/exports/audit-report?store_id=${encodeURIComponent(storeId)}&format=html`,
+                  authToken
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-pine"
+            >
+              <FileText className="h-4 w-4" />
+              Executive audit report (HTML/PDF)
             </button>
           </div>
         </div>

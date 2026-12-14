@@ -1214,6 +1214,9 @@ def compute_local_graph_analytics(
         p["bridge_score"] = bridge_scores.get(sku, 0.0)
         p["cross_persona_links"] = len(cross_neighbors.get(sku, set()))
         p["is_bridge_sku"] = bool(p["bridge_score"] > 0 and p["cross_persona_links"] > 0)
+        p["max_cpa_first_order"] = round(p.get("margin", 0.0), 2)
+        ltv_base = p.get("avg_first_buyer_ltv") or p.get("price", 0.0)
+        p["max_cpa_ltv"] = round(ltv_base * p.get("margin_pct", 0.65), 2)
 
     followup_days_by_sku: dict[str, list[float]] = defaultdict(list)
     for f in followed_from:
@@ -1345,6 +1348,33 @@ def ingest_store_orders(
     }
 
 
+def ensure_store_indexes(driver: Any) -> None:
+    """Create uniqueness constraints and store_id indexes for fast multi-tenant queries."""
+    statements = [
+        "DROP CONSTRAINT product_sku IF EXISTS",
+        "DROP CONSTRAINT customer_id IF EXISTS",
+        "CREATE CONSTRAINT product_key IF NOT EXISTS FOR (p:Product) REQUIRE p.key IS UNIQUE",
+        "CREATE CONSTRAINT customer_key IF NOT EXISTS FOR (c:Customer) REQUIRE c.key IS UNIQUE",
+        "CREATE CONSTRAINT order_line_key IF NOT EXISTS FOR (o:OrderLine) REQUIRE o.key IS UNIQUE",
+        "CREATE CONSTRAINT channel_key IF NOT EXISTS FOR (ch:Channel) REQUIRE ch.key IS UNIQUE",
+        "CREATE CONSTRAINT user_email IF NOT EXISTS FOR (u:User) REQUIRE u.email IS UNIQUE",
+        "CREATE CONSTRAINT store_id_unique IF NOT EXISTS FOR (s:Store) REQUIRE s.store_id IS UNIQUE",
+        "CREATE INDEX product_store_id IF NOT EXISTS FOR (p:Product) ON (p.store_id)",
+        "CREATE INDEX customer_store_id IF NOT EXISTS FOR (c:Customer) ON (c.store_id)",
+        "CREATE INDEX order_line_store_id IF NOT EXISTS FOR (o:OrderLine) ON (o.store_id)",
+        "CREATE INDEX channel_store_id IF NOT EXISTS FOR (ch:Channel) ON (ch.store_id)",
+        "CREATE INDEX attribution_store_id IF NOT EXISTS FOR (e:AttributionEvent) ON (e.store_id)",
+    ]
+    for stmt in statements:
+        driver.execute_query(stmt)
+
+
+def _exec_batched_unwind(driver: Any, query: str, rows: list[dict[str, Any]], batch_size: int = 2000) -> None:
+    """Execute an UNWIND write query in bounded chunks to avoid large transaction memory spikes."""
+    for start in range(0, len(rows), batch_size):
+        driver.execute_query(query, rows=rows[start : start + batch_size])
+
+
 def write_store_graph_to_neo4j(
     driver: Any,
     payload: dict[str, Any],
@@ -1353,20 +1383,8 @@ def write_store_graph_to_neo4j(
     """Persist a store's graph (products, customers, edges, order ledger, and analytics) into Neo4j."""
     store_id = payload["store_id"]
 
-    driver.execute_query("DROP CONSTRAINT product_sku IF EXISTS")
-    driver.execute_query("DROP CONSTRAINT customer_id IF EXISTS")
-    driver.execute_query(
-        "CREATE CONSTRAINT product_key IF NOT EXISTS FOR (p:Product) REQUIRE p.key IS UNIQUE"
-    )
-    driver.execute_query(
-        "CREATE CONSTRAINT customer_key IF NOT EXISTS FOR (c:Customer) REQUIRE c.key IS UNIQUE"
-    )
-    driver.execute_query(
-        "CREATE CONSTRAINT order_line_key IF NOT EXISTS FOR (o:OrderLine) REQUIRE o.key IS UNIQUE"
-    )
-    driver.execute_query(
-        "CREATE CONSTRAINT channel_key IF NOT EXISTS FOR (ch:Channel) REQUIRE ch.key IS UNIQUE"
-    )
+    ensure_store_indexes(driver)
+    driver.execute_query("MERGE (:Store {store_id: $store_id})", store_id=store_id)
 
     driver.execute_query(
         """
@@ -1387,7 +1405,8 @@ def write_store_graph_to_neo4j(
             }
             for r in order_rows
         ]
-        driver.execute_query(
+        _exec_batched_unwind(
+            driver,
             """
             UNWIND $rows AS row
             MERGE (o:OrderLine {key: row.key})
@@ -1409,11 +1428,12 @@ def write_store_graph_to_neo4j(
                 o.inventory_qty = row.inventory_qty,
                 o.customer_country = coalesce(row.customer_country, '')
             """,
-            rows=ledger_rows,
+            ledger_rows,
         )
 
     product_rows = list(payload["products"].values())
-    driver.execute_query(
+    _exec_batched_unwind(
+        driver,
         """
         UNWIND $rows AS row
         MERGE (p:Product {key: row.key})
@@ -1445,9 +1465,11 @@ def write_store_graph_to_neo4j(
             p.persona_cluster = row.persona_cluster,
             p.bridge_score = row.bridge_score,
             p.cross_persona_links = row.cross_persona_links,
-            p.is_bridge_sku = row.is_bridge_sku
+            p.is_bridge_sku = row.is_bridge_sku,
+            p.max_cpa_first_order = row.max_cpa_first_order,
+            p.max_cpa_ltv = row.max_cpa_ltv
         """,
-        rows=product_rows,
+        product_rows,
     )
 
     customer_rows = list(payload["customers"].values())

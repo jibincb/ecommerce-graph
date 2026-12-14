@@ -430,6 +430,84 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(opp["total_opportunity"], 540.0)
         self.assertEqual(opp["bridge_skus"], 2)
 
+    def test_auth_hashing_tokens_and_store_acl(self):
+        import os
+        import auth
+
+        pw_hash = auth.hash_password("strong-pass-123")
+        self.assertTrue(auth.verify_password("strong-pass-123", pw_hash))
+        self.assertFalse(auth.verify_password("wrong", pw_hash))
+
+        token = auth.create_access_token("founder@brand.com", role="merchant", name="Founder")
+        decoded = auth.decode_access_token(token)
+        self.assertEqual(decoded["sub"], "founder@brand.com")
+        self.assertEqual(decoded["role"], "merchant")
+
+        # Tampered token should reject with 401
+        with self.assertRaises(HTTPException) as ctx:
+            auth.decode_access_token(token + "tamper")
+        self.assertEqual(ctx.exception.status_code, 401)
+
+        # Store ACL blocks unauthorized merchant when store exists without CAN_ACCESS
+        self.mock_driver.execute_query.return_value = (
+            [FakeRecord({"store_exists": True, "has_access": False})],
+            None,
+            None,
+        )
+        with self.assertRaises(HTTPException) as ctx2:
+            auth.ensure_store_access(self.mock_driver, "other-brand", decoded, allow_create=False)
+        self.assertEqual(ctx2.exception.status_code, 403)
+
+        # AUTH_REQUIRED=true rejects unauthenticated user
+        orig = os.environ.get("AUTH_REQUIRED")
+        try:
+            os.environ["AUTH_REQUIRED"] = "true"
+            with self.assertRaises(HTTPException) as ctx3:
+                auth.get_optional_user(None)
+            self.assertEqual(ctx3.exception.status_code, 401)
+        finally:
+            if orig is None:
+                os.environ.pop("AUTH_REQUIRED", None)
+            else:
+                os.environ["AUTH_REQUIRED"] = orig
+
+    def test_cohort_compare_and_synthesized_datasets(self):
+        from pathlib import Path
+
+        # 1. Verify synthesized CSV, XLSX, and Month-7 append datasets parse & merge cleanly
+        base_rows = gp.parse_orders_csv_text(Path("synthesized_d2c_orders.csv").read_text())
+        xlsx_csv = gp.parse_xlsx_bytes_to_csv_text(Path("synthesized_d2c_orders.xlsx").read_bytes())
+        xlsx_rows = gp.parse_orders_csv_text(xlsx_csv)
+        self.assertEqual(len(base_rows), len(xlsx_rows))
+        self.assertGreater(len(base_rows), 900)
+
+        append_rows = gp.parse_orders_csv_text(Path("synthesized_d2c_month7_append.csv").read_text())
+        merged, merge_stats = gp.merge_order_rows(base_rows, append_rows)
+        self.assertEqual(merge_stats["updated_rows"], 5)
+        self.assertGreater(merge_stats["added_rows"], 90)
+
+        enriched = gp.compute_local_graph_analytics(gp.build_graph_payload(merged))
+        self.assertEqual(len(enriched["products"]), 16)
+        self.assertTrue(enriched["products"]["SKN-RET-09"]["toxic_warning"])
+        self.assertEqual(enriched["products"]["HAR-MSK-08"]["inventory_qty"], 0)
+        self.assertGreater(enriched["products"]["SKN-MINI-01"]["max_cpa_ltv"], 0)
+
+        # 2. Verify cohort comparison endpoint
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord({"order_id": "O1", "customer_id": "C1", "order_date": "2026-01-10", "line_rev": 20.0}),
+                FakeRecord({"order_id": "O2", "customer_id": "C1", "order_date": "2026-03-10", "line_rev": 40.0}),
+                FakeRecord({"order_id": "O3", "customer_id": "C1", "order_date": "2026-03-25", "line_rev": 50.0}),
+            ],
+            None,
+            None,
+        )
+        cmp_res = main.get_cohort_comparison(window_days=30, store_id="default")
+        self.assertEqual(cmp_res["recent"]["orders"], 2)
+        self.assertEqual(cmp_res["recent"]["revenue"], 90.0)
+        self.assertEqual(cmp_res["recent"]["repeat_rate"], 1.0)
+        self.assertEqual(cmp_res["prior"]["orders"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
