@@ -127,7 +127,7 @@ export default function App() {
   const [apiKey, setApiKey] = useState("");
   const [authToken, setAuthToken] = useState(loadAuthToken);
   const [authUser, setAuthUser] = useState(null);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authNotice, setAuthNotice] = useState("");
   const [storeId, setStoreId] = useState("default");
   const [windowDays, setWindowDays] = useState(60);
   const [sortBy, setSortBy] = useState("gateway_score");
@@ -139,7 +139,7 @@ export default function App() {
 
   const requestKey = `${apiUrl}|${storeId}|${sortBy}|${windowDays}|${authToken}|${reloadKey}`;
   const settled = result.key === requestKey;
-  const loading = Boolean(apiUrl) && !settled;
+  const loading = Boolean(authToken && apiUrl) && !settled;
   const wakingUp = loading && slowKey === requestKey;
   const error = !apiUrl
     ? "Enter your API address, then select Connect."
@@ -154,82 +154,107 @@ export default function App() {
   const selected = skus.find((p) => p.sku === pickedSku) || skus[0];
 
   useEffect(() => {
-    if (!apiUrl) return;
+    if (!authToken || !apiUrl) return;
 
     const key = `${apiUrl}|${storeId}|${sortBy}|${windowDays}|${authToken}|${reloadKey}`;
     const controller = new AbortController();
     const wakeTimer = setTimeout(() => setSlowKey(key), 3500);
-    const qs = `store_id=${encodeURIComponent(storeId)}`;
-    const reqHeaders = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+    const reqHeaders = { Authorization: `Bearer ${authToken}` };
 
-    const get = async (path) => {
+    const getWithStore = async (path, targetStore) => {
       const sep = path.includes("?") ? "&" : "?";
+      const qs = `store_id=${encodeURIComponent(targetStore)}`;
       const res = await fetch(`${apiUrl}${path}${sep}${qs}`, {
         signal: controller.signal,
         headers: reqHeaders,
       });
+      if (res.status === 401) {
+        throw new Error("AUTH_EXPIRED");
+      }
       if (!res.ok) throw new Error(`${path} returned status ${res.status}`);
       return res.json();
     };
 
-    Promise.all([
-      get(`/gateway-skus?sort_by=${encodeURIComponent(sortBy)}`),
-      get("/bundles"),
-      get("/bundles/kits"),
-      get("/personas"),
-      get("/replenishment"),
-      get("/customers/segments"),
-      get("/attribution/summary"),
-      get("/channels"),
-      get("/customers/future-vips"),
-      get("/insights/opportunity"),
-      get(`/insights/cohort-compare?window_days=${windowDays}`),
-      get("/insights/upgrades"),
-      fetch(`${apiUrl}/stores`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
-        r.ok ? r.json() : [{ store_id: storeId }]
-      ),
-      fetch(`${apiUrl}/auth/me`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
-        r.ok ? r.json() : { authenticated: false, user: null }
-      ),
-    ])
-      .then(
-        ([
-          skusData,
-          bundles,
-          kits,
-          personas,
-          replenishment,
-          segments,
-          attribution,
-          channels,
-          futureVips,
-          opportunity,
-          cohortCompare,
-          upgrades,
-          stores,
-          meData,
-        ]) => {
-          setAuthUser(meData?.authenticated ? meData.user : null);
-          setLiveData({
-            skus: skusData,
-            bundles,
-            kits,
-            personas,
-            replenishment,
-            segments,
-            attribution,
-            channels,
-            futureVips,
-            opportunity,
-            cohortCompare,
-            upgrades,
-            stores,
-          });
-          setResult({ key, error: "" });
-        }
-      )
+    const loadAll = async () => {
+      const meRes = await fetch(`${apiUrl}/auth/me`, {
+        signal: controller.signal,
+        headers: reqHeaders,
+      });
+      if (meRes.status === 401) throw new Error("AUTH_EXPIRED");
+      const meData = meRes.ok ? await meRes.json() : { authenticated: false };
+      if (!meData?.authenticated) throw new Error("AUTH_EXPIRED");
+
+      const allowedStores = meData.stores || [];
+      const activeStore =
+        allowedStores.length > 0 && !allowedStores.includes(storeId)
+          ? allowedStores[0]
+          : storeId;
+      if (activeStore !== storeId) {
+        setStoreId(activeStore);
+      }
+
+      const [
+        skusData,
+        bundles,
+        kits,
+        personas,
+        replenishment,
+        segments,
+        attribution,
+        channels,
+        futureVips,
+        opportunity,
+        cohortCompare,
+        upgrades,
+        stores,
+      ] = await Promise.all([
+        getWithStore(`/gateway-skus?sort_by=${encodeURIComponent(sortBy)}`, activeStore),
+        getWithStore("/bundles", activeStore),
+        getWithStore("/bundles/kits", activeStore),
+        getWithStore("/personas", activeStore),
+        getWithStore("/replenishment", activeStore),
+        getWithStore("/customers/segments", activeStore),
+        getWithStore("/attribution/summary", activeStore),
+        getWithStore("/channels", activeStore),
+        getWithStore("/customers/future-vips", activeStore),
+        getWithStore("/insights/opportunity", activeStore),
+        getWithStore(`/insights/cohort-compare?window_days=${windowDays}`, activeStore),
+        getWithStore("/insights/upgrades", activeStore),
+        fetch(`${apiUrl}/stores`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
+          r.ok ? r.json() : allowedStores.map((s) => ({ store_id: s }))
+        ),
+      ]);
+
+      setAuthUser(meData.user);
+      setLiveData({
+        skus: skusData,
+        bundles,
+        kits,
+        personas,
+        replenishment,
+        segments,
+        attribution,
+        channels,
+        futureVips,
+        opportunity,
+        cohortCompare,
+        upgrades,
+        stores,
+      });
+      setResult({ key, error: "" });
+    };
+
+    loadAll()
       .catch((err) => {
         if (controller.signal.aborted) return;
+        if (err.message === "AUTH_EXPIRED") {
+          saveAuthToken("");
+          setAuthToken("");
+          setAuthUser(null);
+          setLiveData(null);
+          setAuthNotice("Your session expired. Please sign in again.");
+          return;
+        }
         setResult({
           key,
           error: `Couldn't load data from ${apiUrl}. Make sure the FastAPI server is running. (${err.message})`,
@@ -252,10 +277,11 @@ export default function App() {
   };
 
   const storeOptions = useMemo(() => {
-    const ids = new Set(["default", storeId]);
+    const ids = new Set();
     for (const s of liveData?.stores || []) {
       if (s.store_id) ids.add(s.store_id);
     }
+    if (storeId) ids.add(storeId);
     return Array.from(ids);
   }, [liveData?.stores, storeId]);
 
@@ -265,6 +291,27 @@ export default function App() {
     setTab("products");
     setReloadKey((k) => k + 1);
   };
+
+  if (!authToken) {
+    return (
+      <AuthScreen
+        apiUrl={apiUrl}
+        urlInput={urlInput}
+        onUrlInputChange={setUrlInput}
+        onApiUrlSave={(next) => setApiUrl(cleanUrl(next))}
+        initialNotice={authNotice}
+        onLoggedIn={(token, user, stores) => {
+          setAuthNotice("");
+          saveAuthToken(token);
+          setAuthToken(token);
+          setAuthUser(user);
+          setLiveData(null);
+          if (stores?.length) setStoreId(stores[0]);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen font-sans antialiased">
@@ -304,51 +351,26 @@ export default function App() {
               Import CSV
             </button>
 
-            {authUser ? (
-              <button
-                type="button"
-                onClick={() => {
-                  saveAuthToken("");
-                  setAuthToken("");
-                  setAuthUser(null);
-                  setReloadKey((k) => k + 1);
-                }}
-                title={`Signed in as ${authUser.email}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs font-semibold hover:border-pine"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                {authUser.name || authUser.email}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold hover:border-pine"
-              >
-                <User className="h-3.5 w-3.5" />
-                Account
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                saveAuthToken("");
+                setAuthToken("");
+                setAuthUser(null);
+                setLiveData(null);
+                setAuthNotice("");
+              }}
+              title={authUser ? `Signed in as ${authUser.email}` : "Sign out"}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs font-semibold hover:border-pine"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              {authUser ? `${authUser.name || authUser.email} · Sign out` : "Sign out"}
+            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {authOpen && !authUser && (
-          <AuthPanel
-            apiUrl={apiUrl}
-            storeId={storeId}
-            onAuthenticated={(token, user, stores) => {
-              saveAuthToken(token);
-              setAuthToken(token);
-              setAuthUser(user);
-              setAuthOpen(false);
-              if (stores?.length) setStoreId(stores[0]);
-              setReloadKey((k) => k + 1);
-            }}
-            onClose={() => setAuthOpen(false)}
-          />
-        )}
         {!ENV_API_URL && (
           <form onSubmit={connect} className="flex flex-wrap items-center gap-2">
             <label htmlFor="api-url" className="text-sm font-medium">
@@ -604,34 +626,67 @@ function Empty({ children }) {
   );
 }
 
-function AuthPanel({ apiUrl, storeId, onAuthenticated, onClose }) {
+function AuthScreen({
+  apiUrl,
+  urlInput,
+  onUrlInputChange,
+  onApiUrlSave,
+  initialNotice,
+  onLoggedIn,
+}) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState("merchant");
-  const [claimStore, setClaimStore] = useState(storeId || "default");
+  const [claimStore, setClaimStore] = useState("default");
+  const [notice, setNotice] = useState(initialNotice || "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showApiConfig, setShowApiConfig] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setNotice("");
+    const activeUrl = cleanUrl(urlInput || apiUrl);
+    onApiUrlSave(activeUrl);
+
     try {
-      const endpoint = mode === "register" ? "/auth/register" : "/auth/login";
-      const payload =
-        mode === "register"
-          ? { email, password, name, role, store_id: claimStore }
-          : { email, password };
-      const res = await fetch(`${apiUrl}${endpoint}`, {
+      if (mode === "register") {
+        const res = await fetch(`${activeUrl}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password,
+            name,
+            role,
+            store_id: claimStore.trim() || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
+
+        // Registration complete -> move user cleanly to Sign In step before Dashboard
+        const assignedStore = data.stores?.[0] || claimStore.trim() || "your store";
+        setPassword("");
+        setMode("login");
+        setNotice(
+          `Account created for ${data.user.email} (store: "${assignedStore}"). Please sign in to open your dashboard.`
+        );
+        return;
+      }
+
+      const res = await fetch(`${activeUrl}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
-      onAuthenticated(data.access_token, data.user, data.stores);
+      onLoggedIn(data.access_token, data.user, data.stores);
     } catch (error) {
       setErr(error.message);
     } finally {
@@ -640,89 +695,174 @@ function AuthPanel({ apiUrl, storeId, onAuthenticated, onClose }) {
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-white p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold">
-          {mode === "register" ? "Create merchant or agency account" : "Sign in to your workspace"}
-        </h2>
-        <div className="flex items-center gap-3 text-xs">
-          <button
-            type="button"
-            onClick={() => setMode(mode === "login" ? "register" : "login")}
-            className="font-semibold text-pine hover:underline"
+    <div className="flex min-h-screen flex-col justify-center bg-page px-4 py-10 font-sans antialiased">
+      <div className="mx-auto w-full max-w-md space-y-6">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine-dark">
+            <User className="h-3.5 w-3.5" />
+            D2C Graph Merchandising
+          </span>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">Store insights</h1>
+          <p className="mt-1 text-sm text-muted">
+            Discover what to sell first, next, and together using your order graph.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+          <div
+            role="tablist"
+            aria-label="Authentication mode"
+            className="grid grid-cols-2 rounded-xl border border-line bg-page p-1"
           >
-            {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-          </button>
-          <button type="button" onClick={onClose} className="text-muted hover:text-ink">
-            Close
-          </button>
+            {[
+              ["login", "Sign in"],
+              ["register", "Create account"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mode === id}
+                onClick={() => {
+                  setMode(id);
+                  setErr("");
+                }}
+                className={`rounded-lg py-2 text-sm font-semibold ${
+                  mode === id ? "bg-pine text-white" : "text-muted hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {notice && (
+            <p className="mt-4 rounded-xl bg-mint px-3.5 py-2.5 text-xs font-medium text-pine-dark">
+              {notice}
+            </p>
+          )}
+
+          {err && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+            >
+              {err}
+            </p>
+          )}
+
+          <form onSubmit={submit} className="mt-5 space-y-4">
+            {mode === "register" && (
+              <>
+                <label className="block text-xs font-semibold text-muted">
+                  Your name
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Alex Rivera"
+                    className="mt-1 block w-full rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold text-muted">
+                    Account type
+                    <select
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                      className="mt-1 block w-full rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink"
+                    >
+                      <option value="merchant">Brand / Merchant</option>
+                      <option value="agency">Agency</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold text-muted">
+                    Store workspace ID
+                    <input
+                      type="text"
+                      value={claimStore}
+                      onChange={(e) => setClaimStore(e.target.value)}
+                      placeholder="my-brand"
+                      className="mt-1 block w-full rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink"
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+
+            <label className="block text-xs font-semibold text-muted">
+              Work email
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@brand.com"
+                className="mt-1 block w-full rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink"
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-muted">
+              Password
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="mt-1 block w-full rounded-lg border border-line bg-page px-3 py-2 text-sm text-ink"
+              />
+            </label>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-pine px-4 py-2.5 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-50"
+            >
+              {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
+              {busy
+                ? "Please wait..."
+                : mode === "register"
+                  ? "Register account"
+                  : "Sign in to dashboard"}
+            </button>
+          </form>
+
+          {!ENV_API_URL && (
+            <div className="mt-5 border-t border-line pt-3 text-center">
+              <button
+                type="button"
+                onClick={() => setShowApiConfig((v) => !v)}
+                className="text-xs font-medium text-muted hover:text-ink"
+              >
+                {showApiConfig ? "Hide API server settings" : `API server: ${apiUrl}`}
+              </button>
+              {showApiConfig && (
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="url"
+                    value={urlInput}
+                    onChange={(e) => onUrlInputChange(e.target.value)}
+                    placeholder="http://127.0.0.1:8000"
+                    className="min-w-0 flex-1 rounded-lg border border-line bg-page px-2.5 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onApiUrlSave(urlInput)}
+                    className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-pine"
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="text-xs font-medium text-muted">
-          Email
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-48 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="text-xs font-medium text-muted">
-          Password
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-40 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
-          />
-        </label>
-        {mode === "register" && (
-          <>
-            <label className="text-xs font-medium text-muted">
-              Name
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1 block w-36 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <label className="text-xs font-medium text-muted">
-              Role
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="mt-1 block rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
-              >
-                <option value="merchant">Merchant</option>
-                <option value="agency">Agency</option>
-              </select>
-            </label>
-            <label className="text-xs font-medium text-muted">
-              Claim store ID
-              <input
-                type="text"
-                value={claimStore}
-                onChange={(e) => setClaimStore(e.target.value)}
-                className="mt-1 block w-32 rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm text-ink"
-              />
-            </label>
-          </>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-pine px-4 py-1.5 text-sm font-semibold text-white hover:bg-pine-dark disabled:opacity-50"
-        >
-          {busy ? "Working..." : mode === "register" ? "Create account" : "Sign in"}
-        </button>
-      </form>
-      {err && <p className="mt-2 text-xs font-medium text-red-700">{err}</p>}
-    </section>
+    </div>
   );
 }
 
