@@ -526,6 +526,81 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(cmp_res["recent"]["repeat_rate"], 1.0)
         self.assertEqual(cmp_res["prior"]["orders"], 0)
 
+    def test_non_merchandise_filtering_subscription_separation_and_empirical_bayes(self):
+        hygiene_csv = (
+            "order_id,customer_id,order_date,sku,product_name,category,price,unit_cost,qty,Selling Plan Name,Tags\n"
+            "ORD-1,C-1,2026-01-01,CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,7.0,1,,\n"
+            "ORD-1,C-1,2026-01-01,GWP-01,Free Travel Sample,Gifts,0.0,0.0,1,,\n"
+            "ORD-1,C-1,2026-01-01,ROUTE-01,Route Package Protection,Protection,2.95,0.0,1,,\n"
+            "ORD-1,C-1,2026-01-01,GC-50,Digital Gift Card $50,Gift Cards,50.0,0.0,1,,\n"
+            "ORD-1,C-1,2026-01-01,TIP-01,Order Tip,Fees,3.0,0.0,1,,\n"
+            "ORD-2,C-1,2026-01-31,CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,7.0,1,Deliver every 30 days,Subscription Recurring Order\n"
+            "ORD-3,C-2,2026-01-05,CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,7.0,1,,\n"
+            "ORD-4,C-2,2026-02-14,CLN-01,Vitamin C Gel Cleanser,Skincare,24.0,7.0,1,,\n"
+        )
+        rows, stats = gp.parse_orders_csv_text(hygiene_csv, return_stats=True, exclude_non_merchandise=True)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(stats["skipped_rows"], 0)
+        self.assertEqual(stats["excluded_non_merchandise_rows"], 4)
+        self.assertEqual(stats["subscription_rows_detected"], 1)
+        self.assertIn("zero_price_freebie", stats["non_merchandise_breakdown"])
+        self.assertIn("shipping_protection", stats["non_merchandise_breakdown"])
+        self.assertIn("gift_card", stats["non_merchandise_breakdown"])
+        self.assertIn("tip_or_fee", stats["non_merchandise_breakdown"])
+
+        # Turning off exclusion keeps the non-merchandise rows
+        all_rows, all_stats = gp.parse_orders_csv_text(
+            hygiene_csv, return_stats=True, exclude_non_merchandise=False
+        )
+        self.assertEqual(len(all_rows), 8)
+        self.assertEqual(all_stats["excluded_non_merchandise_rows"], 0)
+
+        # Subscription vs organic reorder separation + Empirical Bayes smoothing
+        enriched = gp.compute_local_graph_analytics(
+            gp.build_graph_payload(rows, reference_date=date(2026, 3, 1))
+        )
+        cln = enriched["products"]["CLN-01"]
+        self.assertEqual(cln["reorder_count"], 2)
+        self.assertEqual(cln["organic_reorder_count"], 1)
+        self.assertEqual(cln["subscription_reorder_count"], 1)
+        self.assertEqual(cln["subscription_share"], 0.5)
+        self.assertEqual(cln["organic_median_reorder_days"], 40.0)
+        self.assertEqual(cln["sample_confidence"], "low")
+        self.assertGreater(cln["smoothed_max_cpa_ltv"], 0)
+
+    def test_klaviyo_profiles_export(self):
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord(
+                    {
+                        "customer_id": "C-1",
+                        "segment": "vip_repeat",
+                        "buyer_group": 0,
+                        "order_count": 4,
+                        "total_spend": 140.0,
+                        "last_order_date": "2026-02-15",
+                        "days_since_last_order": 32,
+                        "expected_reorder_days": 28.0,
+                        "churn_risk": "medium",
+                        "future_vip_score": 0.0,
+                        "recommended_next_sku": "SRM-02",
+                        "recommended_next_product": "Niacinamide 10% Serum",
+                    }
+                )
+            ],
+            None,
+            None,
+        )
+        csv_resp = main.export_klaviyo_profiles(format="csv", store_id="default")
+        self.assertEqual(csv_resp.media_type, "text/csv")
+        body = csv_resp.body.decode("utf-8")
+        self.assertIn("customer_id,segment,buyer_group", body)
+        self.assertIn("C-1,vip_repeat,0,4,140.0", body)
+
+        json_resp = main.export_klaviyo_profiles(format="json", store_id="default")
+        self.assertEqual(len(json_resp), 1)
+        self.assertEqual(json_resp[0]["recommended_next_sku"], "SRM-02")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -99,6 +99,7 @@ class CsvIngestBody(BaseModel):
     store_id: str = "default"
     mode: Literal["replace", "append"] = "replace"
     column_mapping: dict[str, str] | None = None
+    exclude_non_merchandise: bool = True
 
 
 class ExcelParseBody(BaseModel):
@@ -347,12 +348,24 @@ def get_gateway_skus(
         coalesce(p.cost, round(p.price * 0.35, 2)) AS cost,
         coalesce(p.margin, round(p.price * 0.65, 2)) AS margin,
         coalesce(p.margin_pct, 0.65) AS margin_pct,
+        coalesce(p.cost_estimated, true) AS cost_estimated,
         round(coalesce(p.gateway_score, 0.0), 4) AS gateway_score,
         round(coalesce(p.first_order_gateway_score, p.gateway_score), 4) AS first_order_gateway_score,
         coalesce(p.first_order_buyers, 0) AS first_order_buyers,
         coalesce(p.first_order_repeat_buyers, 0) AS first_order_repeat_buyers,
         round(coalesce(p.first_order_repeat_rate, 0.0), 4) AS first_order_repeat_rate,
         round(coalesce(p.avg_first_buyer_ltv, p.price), 2) AS avg_first_buyer_ltv,
+        coalesce(
+            p.sample_confidence,
+            CASE
+                WHEN coalesce(p.first_order_buyers, 0) >= 30 THEN 'high'
+                WHEN coalesce(p.first_order_buyers, 0) >= 10 THEN 'medium'
+                ELSE 'low'
+            END
+        ) AS sample_confidence,
+        round(coalesce(p.smoothed_repeat_rate, p.first_order_repeat_rate, 0.0), 4) AS smoothed_repeat_rate,
+        round(coalesce(p.smoothed_avg_ltv, p.avg_first_buyer_ltv, p.price), 2) AS smoothed_avg_ltv,
+        round(coalesce(p.smoothed_max_cpa_ltv, p.max_cpa_ltv, coalesce(p.avg_first_buyer_ltv, p.price) * coalesce(p.margin_pct, 0.65)), 2) AS smoothed_max_cpa_ltv,
         p.persona_cluster AS persona_cluster,
         round(coalesce(p.bridge_score, 0.0), 4) AS bridge_score,
         coalesce(p.cross_persona_links, 0) AS cross_persona_links,
@@ -370,7 +383,9 @@ def get_gateway_skus(
         downstream_margin,
         avg_days_to_repeat,
         coalesce(p.reorder_count, 0) AS reorder_count,
-        p.median_reorder_days AS median_reorder_days
+        p.median_reorder_days AS median_reorder_days,
+        round(coalesce(p.subscription_share, 0.0), 4) AS subscription_share,
+        p.organic_median_reorder_days AS organic_median_reorder_days
     ORDER BY {order_clause}
     LIMIT $limit
     """
@@ -689,12 +704,15 @@ def recommend_for_cart(
 @app.get("/replenishment")
 def get_replenishment_candidates(
     limit: int = 12,
+    organic_only: bool = False,
     store_id: str = Depends(resolve_store_id),
 ):
-    """Products ranked by same-SKU repeat purchases and reorder cadence for subscriptions."""
+    """Products ranked by same-SKU repeat purchases and reorder cadence (separating organic vs. subscription reorders)."""
     query = f"""
     MATCH (p:Product)
-    WHERE {STORE_FILTER_P} AND coalesce(p.reorder_count, 0) > 0
+    WHERE {STORE_FILTER_P}
+      AND coalesce(p.reorder_count, 0) > 0
+      AND (NOT $organic_only OR coalesce(p.organic_reorder_count, p.reorder_count, 0) > 0)
     RETURN
         p.sku AS sku,
         p.name AS name,
@@ -705,11 +723,18 @@ def get_replenishment_candidates(
         coalesce(p.reorder_customers, 0) AS reorder_customers,
         p.avg_reorder_days AS avg_reorder_days,
         p.median_reorder_days AS median_reorder_days,
+        coalesce(p.organic_reorder_count, p.reorder_count, 0) AS organic_reorder_count,
+        coalesce(p.subscription_reorder_count, 0) AS subscription_reorder_count,
+        round(coalesce(p.subscription_share, 0.0), 4) AS subscription_share,
+        p.organic_avg_reorder_days AS organic_avg_reorder_days,
+        p.organic_median_reorder_days AS organic_median_reorder_days,
         round(p.price * p.reorder_count, 2) AS replenishment_revenue
-    ORDER BY reorder_count DESC, replenishment_revenue DESC
+    ORDER BY
+        CASE WHEN $organic_only THEN coalesce(p.organic_reorder_count, p.reorder_count, 0) ELSE p.reorder_count END DESC,
+        replenishment_revenue DESC
     LIMIT $limit
     """
-    records, _, _ = driver.execute_query(query, store_id=store_id, limit=limit)
+    records, _, _ = driver.execute_query(query, store_id=store_id, limit=limit, organic_only=organic_only)
     return [r.data() for r in records]
 
 
@@ -1093,11 +1118,12 @@ def export_audit_report(
 
     summary = payload["segments"]
     esc = html_escape
+    has_estimated_cogs = any(s.get("cost_estimated", True) for s in skus)
     sku_rows = "".join(
         f"<tr><td>{esc(s['name'])} ({esc(s['sku'])})</td>"
-        f"<td>{round(s['first_order_repeat_rate'] * 100)}%</td>"
+        f"<td>{round(s['first_order_repeat_rate'] * 100)}% ({s.get('first_order_buyers', 0)} buyers · {esc(s.get('sample_confidence', 'low'))})</td>"
         f"<td>${s['avg_first_buyer_ltv']:.2f}</td>"
-        f"<td>${s['max_cpa_ltv']:.2f}</td></tr>"
+        f"<td>${s.get('smoothed_max_cpa_ltv', s['max_cpa_ltv']):.2f}</td></tr>"
         for s in skus
     )
     bundle_rows = "".join(
@@ -1113,11 +1139,16 @@ def export_audit_report(
         f"<td>{c['avg_discount_pct']}%</td><td>${c['avg_ltv']:.2f}</td></tr>"
         for c in channels
     )
+    cogs_note = (
+        '<p class="muted">Note: Some products did not include unit cost (COGS) in the uploaded file, so margins and Max CPA use an estimated 65% gross margin.</p>'
+        if has_estimated_cogs
+        else ""
+    )
     html = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Repeat Revenue &amp; Graph Audit — {esc(store_id)}</title>
+<title>Repeat Revenue &amp; Merchandising Audit — {esc(store_id)}</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #17211d; max-width: 900px; margin: 32px auto; padding: 0 20px; line-height: 1.5; }}
   h1 {{ margin-bottom: 4px; }} .muted {{ color: #5b6963; font-size: 14px; }}
@@ -1131,7 +1162,7 @@ def export_audit_report(
 </style>
 </head>
 <body>
-  <h1>Repeat Revenue &amp; Graph Audit: {esc(store_id)}</h1>
+  <h1>Repeat Revenue &amp; Merchandising Audit: {esc(store_id)}</h1>
   <p class="muted">Generated {esc(payload['generated_at'][:10])} · {summary.get('total_customers', 0)} customers analyzed</p>
   <div class="kpis">
     <div class="card"><div>Est. Upside</div><div class="val">+${opportunity['total_opportunity']:.2f}</div></div>
@@ -1139,8 +1170,9 @@ def export_audit_report(
     <div class="card"><div>VIP Repeat Buyers</div><div class="val">{summary.get('vip_repeat_count', 0)}</div></div>
     <div class="card"><div>High Churn Risk</div><div class="val">{summary.get('high_churn_count', 0)}</div></div>
   </div>
-  <h2>1. Top Ad-Entry Gateway SKUs &amp; Max Profitable CPA</h2>
-  <table><thead><tr><th>Product</th><th>1st-Order Repeat</th><th>Avg Buyer LTV</th><th>Max LTV CPA</th></tr></thead><tbody>{sku_rows}</tbody></table>
+  <h2>1. Top Cold-Ad Entry Products &amp; Safe Max CPA</h2>
+  {cogs_note}
+  <table><thead><tr><th>Product</th><th>1st-Order Repeat (Sample)</th><th>Avg Buyer LTV</th><th>Smoothed Max CPA</th></tr></thead><tbody>{sku_rows}</tbody></table>
   <h2>2. Top Missed Cross-Order Bundles (12% Off Offer)</h2>
   <table><thead><tr><th>Bundle Pair</th><th>Offer Price</th><th>Net Margin</th><th>Same-Cart Orders</th></tr></thead><tbody>{bundle_rows or '<tr><td colspan="4">No missed bundles detected.</td></tr>'}</tbody></table>
   <h2>3. Acquisition Channel &amp; Promo ROI</h2>
@@ -1214,6 +1246,73 @@ def export_klaviyo_flows(
     )
 
 
+@app.get("/exports/klaviyo-profiles")
+def export_klaviyo_profiles(
+    segment: str | None = None,
+    churn_risk: str | None = None,
+    format: Literal["json", "csv"] = "csv",
+    store_id: str = Depends(resolve_store_id),
+):
+    """Export per-customer Klaviyo profile properties (next recommended SKU, reorder cadence, churn risk, VIP score)."""
+    query = f"""
+    MATCH (c:Customer)
+    WHERE {STORE_FILTER_C}
+      AND ($segment IS NULL OR c.segment = $segment)
+      AND ($churn_risk IS NULL OR c.churn_risk = $churn_risk)
+    OPTIONAL MATCH (p:Product)
+    WHERE {STORE_FILTER_P} AND p.sku = c.first_order_sku
+    OPTIONAL MATCH (nxt:Product)-[f:FOLLOWED_FROM]->(p)
+    WITH c, nxt, f
+    ORDER BY f.transitions DESC
+    WITH c, collect({{
+        next_sku: nxt.sku,
+        next_name: nxt.name
+    }})[0] AS top_next
+    RETURN
+        c.customer_id AS customer_id,
+        c.segment AS segment,
+        c.persona_cluster AS buyer_group,
+        c.order_count AS order_count,
+        c.total_spend AS total_spend,
+        c.last_order_date AS last_order_date,
+        c.days_since_last_order AS days_since_last_order,
+        c.expected_reorder_days AS expected_reorder_days,
+        c.churn_risk AS churn_risk,
+        round(coalesce(c.future_vip_score, 0.0), 4) AS future_vip_score,
+        top_next.next_sku AS recommended_next_sku,
+        top_next.next_name AS recommended_next_product
+    ORDER BY c.total_spend DESC
+    """
+    records, _, _ = driver.execute_query(
+        query,
+        store_id=store_id,
+        segment=segment,
+        churn_risk=churn_risk,
+    )
+    rows = [r.data() for r in records]
+    if format == "json":
+        return rows
+    fieldnames = [
+        "customer_id",
+        "segment",
+        "buyer_group",
+        "order_count",
+        "total_spend",
+        "last_order_date",
+        "days_since_last_order",
+        "expected_reorder_days",
+        "churn_risk",
+        "future_vip_score",
+        "recommended_next_sku",
+        "recommended_next_product",
+    ]
+    return PlainTextResponse(
+        content=_to_csv_text(fieldnames, rows),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="klaviyo-profiles-{store_id}.csv"'},
+    )
+
+
 @app.get("/exports/meta-audiences")
 def export_meta_audiences(
     persona_id: int | None = None,
@@ -1284,6 +1383,7 @@ async def ingest_orders_csv(
     store_id: str | None = Query(default=None),
     x_store_id: str | None = Header(default=None),
     mode: Literal["replace", "append"] = Query(default="replace"),
+    exclude_non_merchandise: bool = Query(default=True),
     user: dict[str, Any] | None = Depends(get_optional_user),
 ):
     """Ingest order line-item CSV in replace or append mode and refresh store analytics."""
@@ -1291,6 +1391,7 @@ async def ingest_orders_csv(
     fallback_store = (store_id or (x_store_id if isinstance(x_store_id, str) else None) or "default").strip() or "default"
     column_mapping: dict[str, str] | None = None
     ingest_mode = mode if isinstance(mode, str) else "replace"
+    exclude_non_merch = exclude_non_merchandise if isinstance(exclude_non_merchandise, bool) else True
     if "application/json" in content_type:
         payload_json = await request.json()
         body = CsvIngestBody(**payload_json)
@@ -1298,6 +1399,7 @@ async def ingest_orders_csv(
         target_store = body.store_id.strip() or fallback_store
         column_mapping = body.column_mapping
         ingest_mode = body.mode
+        exclude_non_merch = body.exclude_non_merchandise
     else:
         raw_bytes = await request.body()
         csv_text = raw_bytes.decode("utf-8")
@@ -1311,6 +1413,7 @@ async def ingest_orders_csv(
             csv_text,
             column_mapping=column_mapping,
             return_stats=True,
+            exclude_non_merchandise=exclude_non_merch,
         )
         ingest_result = ingest_store_orders(
             driver,
@@ -1327,6 +1430,9 @@ async def ingest_orders_csv(
         "mode": ingest_result["mode"],
         "rows_ingested": len(rows),
         "skipped_rows": parse_stats["skipped_rows"],
+        "excluded_non_merchandise_rows": parse_stats.get("excluded_non_merchandise_rows", 0),
+        "non_merchandise_breakdown": parse_stats.get("non_merchandise_breakdown", {}),
+        "subscription_rows_detected": parse_stats.get("subscription_rows_detected", 0),
         "applied_mapping": parse_stats["applied_mapping"],
         "merge": ingest_result["merge"],
         "stats": ingest_result["stats"],
