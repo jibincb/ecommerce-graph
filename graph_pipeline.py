@@ -16,6 +16,43 @@ from xml.sax.saxutils import escape as xml_escape
 
 
 DEFAULT_COST_RATIO = 0.35
+EMPIRICAL_BAYES_PRIOR_WEIGHT = 10
+
+NON_MERCHANDISE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "shipping_protection",
+        re.compile(
+            r"\b(shipping\s+protection|package\s+protection|order\s+protection|route\s+package|route\s+shipping|navidium|corso\s+green|seel\s+worry|shipping\s+insurance|delivery\s+guarantee|carbon\s+offset)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "gift_card",
+        re.compile(
+            r"\b(gift\s*card|e-?gift|digital\s+gift|store\s+credit|gift\s+certificate|voucher)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tip_or_fee",
+        re.compile(
+            r"\b(tip|gratuity|donation|charity|handling\s+fee|rush\s+processing|priority\s+processing|gift\s+wrap|gift\s+note|packaging\s+fee)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "free_sample_or_gwp",
+        re.compile(
+            r"\b(free\s+gift|gift\s+with\s+purchase|gwp|free\s+sample|promo\s+insert|packing\s+slip)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+SUBSCRIPTION_TEXT_RE = re.compile(
+    r"\b(subscription|recurring\s+order|subscription\s+recurring|recharge|skio|stay\s+ai|smartrr|loop\s+subscription|auto[\s-]?renew|auto[\s-]?ship|subscribe\s*&\s*save|every\s+\d+\s+(day|days|week|weeks|month|months))\b",
+    re.IGNORECASE,
+)
 
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "order_id": (
@@ -164,7 +201,61 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "country",
         "region",
     ),
+    "is_subscription": (
+        "is_subscription",
+        "subscription",
+        "selling plan",
+        "selling_plan",
+        "selling plan name",
+        "selling_plan_name",
+        "order_type",
+        "order type",
+        "recurring",
+        "autoship",
+    ),
+    "order_tags": (
+        "tags",
+        "order tags",
+        "order_tags",
+        "lineitem properties",
+        "lineitem_properties",
+    ),
 }
+
+
+def _detect_non_merchandise_reason(
+    sku: str,
+    product_name: str,
+    category: str,
+    price: float,
+) -> str | None:
+    """Return a non-merchandise reason code if the line item is a freebie, gift card, shipping protection, or fee."""
+    if price <= 0:
+        return "zero_price_freebie"
+    combined = f"{sku} {product_name} {category}"
+    for reason, pattern in NON_MERCHANDISE_PATTERNS:
+        if pattern.search(combined):
+            return reason
+    return None
+
+
+def _detect_subscription_row(
+    raw_flag: str,
+    raw_tags: str,
+    product_name: str,
+    sku: str,
+) -> bool:
+    """Detect whether an order line item came from an auto-renew subscription plan."""
+    val = (raw_flag or "").strip().lower()
+    if val:
+        if val in {"1", "true", "yes", "y", "subscription", "recurring", "autoship", "auto-renew", "autorenew"}:
+            return True
+        if val in {"0", "false", "no", "n", "one-time", "onetime", "one_time", "standard"}:
+            return False
+        if any(tok in val for tok in ("every", "month", "week", "day", "deliver", "plan", "sub", "recurr", "auto")):
+            return True
+    combined = f"{raw_tags} {product_name} {sku}"
+    return bool(SUBSCRIPTION_TEXT_RE.search(combined))
 
 
 def _normalize_header(name: str) -> str:
@@ -281,8 +372,9 @@ def parse_orders_csv_text(
     csv_text: str,
     column_mapping: dict[str, str] | None = None,
     return_stats: bool = False,
+    exclude_non_merchandise: bool = True,
 ) -> list[dict[str, Any]] | tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Parse CSV text with flexible headers, currency formatting, and date formats."""
+    """Parse CSV text with flexible headers, currency formatting, data hygiene, and subscription detection."""
     cleaned_text = csv_text.lstrip("\ufeff").strip()
     if not cleaned_text:
         raise ValueError("CSV file is empty or missing a header row.")
@@ -307,6 +399,9 @@ def parse_orders_csv_text(
 
     rows: list[dict[str, Any]] = []
     skipped_rows = 0
+    excluded_non_merchandise_rows = 0
+    non_merchandise_breakdown: dict[str, int] = defaultdict(int)
+    subscription_rows_detected = 0
     order_defaults: dict[str, dict[str, str]] = {}
 
     for raw in reader:
@@ -358,6 +453,22 @@ def parse_orders_csv_text(
             skipped_rows += 1
             continue
 
+        if exclude_non_merchandise:
+            non_merch_reason = _detect_non_merchandise_reason(sku, product_name, category, price)
+            if non_merch_reason:
+                excluded_non_merchandise_rows += 1
+                non_merchandise_breakdown[non_merch_reason] += 1
+                continue
+
+        is_subscription = _detect_subscription_row(
+            get_val("is_subscription"),
+            get_val("order_tags"),
+            product_name,
+            sku,
+        )
+        if is_subscription:
+            subscription_rows_detected += 1
+
         raw_cost = get_val("unit_cost")
         raw_profit = get_val("profit")
         if raw_cost != "":
@@ -391,6 +502,7 @@ def parse_orders_csv_text(
                 "cost_estimated": cost_estimated,
                 "qty": qty,
                 "is_returned": is_returned,
+                "is_subscription": is_subscription,
                 "traffic_source": get_val("traffic_source") or "Direct / Unknown",
                 "discount_percent": discount_pct,
                 "rating": rating,
@@ -403,7 +515,13 @@ def parse_orders_csv_text(
         raise ValueError("No valid order rows remained after parsing (check date, SKU, and quantity columns).")
 
     if return_stats:
-        return rows, {"skipped_rows": skipped_rows, "applied_mapping": mapping}
+        return rows, {
+            "skipped_rows": skipped_rows,
+            "excluded_non_merchandise_rows": excluded_non_merchandise_rows,
+            "non_merchandise_breakdown": dict(non_merchandise_breakdown),
+            "subscription_rows_detected": subscription_rows_detected,
+            "applied_mapping": mapping,
+        }
     return rows
 
 
@@ -659,6 +777,7 @@ def build_graph_payload(
                 "qty": qty,
                 "price": price,
                 "margin": margin,
+                "is_subscription": bool(row.get("is_subscription", False)),
                 "traffic_source": row.get("traffic_source") or "Direct / Unknown",
             }
         )
@@ -676,7 +795,17 @@ def build_graph_payload(
         }
     )
     reorder_stats: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"reorders": 0, "customers": set(), "days": []}
+        lambda: {
+            "reorders": 0,
+            "customers": set(),
+            "days": [],
+            "organic_reorders": 0,
+            "organic_customers": set(),
+            "organic_days": [],
+            "subscription_reorders": 0,
+            "subscription_customers": set(),
+            "subscription_days": [],
+        }
     )
     first_order_sku_outcomes: dict[str, dict[str, Any]] = defaultdict(
         lambda: {"first_buyers": 0, "repeat_buyers": 0, "total_ltv": 0.0}
@@ -741,12 +870,14 @@ def build_graph_payload(
             gap_days = max(1, (later_date - earlier_date).days)
 
             earlier_skus = {it["sku"] for it in ordered[idx][1]}
-            later_items_by_sku: dict[str, dict[str, float]] = defaultdict(
-                lambda: {"revenue": 0.0, "margin": 0.0}
+            later_items_by_sku: dict[str, dict[str, Any]] = defaultdict(
+                lambda: {"revenue": 0.0, "margin": 0.0, "is_subscription": False}
             )
             for it in ordered[idx + 1][1]:
                 later_items_by_sku[it["sku"]]["revenue"] += it["price"] * it["qty"]
                 later_items_by_sku[it["sku"]]["margin"] += it["margin"] * it["qty"]
+                if it.get("is_subscription"):
+                    later_items_by_sku[it["sku"]]["is_subscription"] = True
 
             for later_sku, vals in later_items_by_sku.items():
                 for earlier_sku in earlier_skus:
@@ -755,6 +886,14 @@ def build_graph_payload(
                         rs["reorders"] += 1
                         rs["customers"].add(cid)
                         rs["days"].append(gap_days)
+                        if vals["is_subscription"]:
+                            rs["subscription_reorders"] += 1
+                            rs["subscription_customers"].add(cid)
+                            rs["subscription_days"].append(gap_days)
+                        else:
+                            rs["organic_reorders"] += 1
+                            rs["organic_customers"].add(cid)
+                            rs["organic_days"].append(gap_days)
                     else:
                         st = followed_stats[(later_sku, earlier_sku)]
                         st["transitions"] += 1
@@ -829,13 +968,23 @@ def build_graph_payload(
     for sku, rs in reorder_stats.items():
         avg_days = round(sum(rs["days"]) / len(rs["days"]), 1)
         med_days = round(float(statistics.median(rs["days"])), 1)
+        org_days = rs["organic_days"]
+        org_avg = round(sum(org_days) / len(org_days), 1) if org_days else None
+        org_med = round(float(statistics.median(org_days)), 1) if org_days else None
+        total_reorders = rs["reorders"]
+        sub_share = round(rs["subscription_reorders"] / total_reorders, 4) if total_reorders > 0 else 0.0
         reorder_rows.append(
             {
                 "sku": sku,
-                "reorders": rs["reorders"],
+                "reorders": total_reorders,
                 "unique_customers": len(rs["customers"]),
                 "avg_days_between": avg_days,
                 "median_days_between": med_days,
+                "organic_reorders": rs["organic_reorders"],
+                "subscription_reorders": rs["subscription_reorders"],
+                "subscription_share": sub_share,
+                "organic_avg_days_between": org_avg,
+                "organic_median_days_between": org_med,
             }
         )
 
@@ -854,6 +1003,11 @@ def build_graph_payload(
         p["reorder_customers"] = rr["unique_customers"] if rr else 0
         p["avg_reorder_days"] = rr["avg_days_between"] if rr else None
         p["median_reorder_days"] = rr["median_days_between"] if rr else None
+        p["organic_reorder_count"] = rr["organic_reorders"] if rr else 0
+        p["subscription_reorder_count"] = rr["subscription_reorders"] if rr else 0
+        p["subscription_share"] = rr["subscription_share"] if rr else 0.0
+        p["organic_avg_reorder_days"] = rr["organic_avg_days_between"] if rr else None
+        p["organic_median_reorder_days"] = rr["organic_median_days_between"] if rr else None
 
     pb_rows = [
         {
@@ -1207,9 +1361,21 @@ def compute_local_graph_analytics(
             cross_neighbors[u].add(cv)
             cross_neighbors[v].add(cu)
 
+    total_first_buyers = sum(p.get("first_order_buyers", 0) for p in products.values())
+    total_first_repeat = sum(p.get("first_order_repeat_buyers", 0) for p in products.values())
+    prior_repeat_rate = (total_first_repeat / total_first_buyers) if total_first_buyers > 0 else 0.0
+    total_first_ltv_sum = sum(
+        p.get("avg_first_buyer_ltv", 0.0) * p.get("first_order_buyers", 0) for p in products.values()
+    )
+    prior_ltv = (total_first_ltv_sum / total_first_buyers) if total_first_buyers > 0 else 0.0
+    prior_m = EMPIRICAL_BAYES_PRIOR_WEIGHT
+
     for sku, p in products.items():
-        p["gateway_score"] = gateway_scores.get(sku, 0.0)
-        p["first_order_gateway_score"] = first_order_scores.get(sku, 0.0)
+        fb = int(p.get("first_order_buyers", 0))
+        rb = int(p.get("first_order_repeat_buyers", 0))
+        conf_factor = 0.5 + 0.5 * (fb / (fb + prior_m)) if (fb + prior_m) > 0 else 0.5
+        p["gateway_score"] = round(gateway_scores.get(sku, 0.0) * conf_factor, 4)
+        p["first_order_gateway_score"] = round(first_order_scores.get(sku, 0.0) * conf_factor, 4)
         p["persona_cluster"] = clusters.get(sku, 0)
         p["bridge_score"] = bridge_scores.get(sku, 0.0)
         p["cross_persona_links"] = len(cross_neighbors.get(sku, set()))
@@ -1218,13 +1384,24 @@ def compute_local_graph_analytics(
         ltv_base = p.get("avg_first_buyer_ltv") or p.get("price", 0.0)
         p["max_cpa_ltv"] = round(ltv_base * p.get("margin_pct", 0.65), 2)
 
+        smoothed_rr = round((rb + prior_m * prior_repeat_rate) / (fb + prior_m), 4)
+        ltv_prior = prior_ltv if prior_ltv > 0 else p.get("price", 0.0)
+        raw_ltv = p.get("avg_first_buyer_ltv", 0.0)
+        smoothed_ltv = round((raw_ltv * fb + prior_m * ltv_prior) / (fb + prior_m), 2)
+        p["sample_confidence"] = "high" if fb >= 30 else ("medium" if fb >= 10 else "low")
+        p["smoothed_repeat_rate"] = smoothed_rr
+        p["smoothed_avg_ltv"] = smoothed_ltv
+        p["smoothed_max_cpa_ltv"] = round(smoothed_ltv * p.get("margin_pct", 0.65), 2)
+
     followup_days_by_sku: dict[str, list[float]] = defaultdict(list)
     for f in followed_from:
         followup_days_by_sku[f["earlier"]].append(f["median_days_between"])
 
     expected_cadence_by_sku: dict[str, float] = {}
     for sku, p in products.items():
-        if p.get("median_reorder_days"):
+        if p.get("organic_median_reorder_days"):
+            expected_cadence_by_sku[sku] = float(p["organic_median_reorder_days"])
+        elif p.get("median_reorder_days"):
             expected_cadence_by_sku[sku] = float(p["median_reorder_days"])
         elif followup_days_by_sku.get(sku):
             expected_cadence_by_sku[sku] = round(
@@ -1300,6 +1477,7 @@ def load_store_order_lines(driver: Any, store_id: str) -> list[dict[str, Any]]:
             coalesce(o.cost_estimated, true) AS cost_estimated,
             o.qty AS qty,
             coalesce(o.is_returned, false) AS is_returned,
+            coalesce(o.is_subscription, false) AS is_subscription,
             coalesce(o.traffic_source, 'Direct / Unknown') AS traffic_source,
             coalesce(o.discount_percent, 0.0) AS discount_percent,
             o.rating AS rating,
@@ -1422,6 +1600,7 @@ def write_store_graph_to_neo4j(
                 o.cost_estimated = row.cost_estimated,
                 o.qty = row.qty,
                 o.is_returned = coalesce(row.is_returned, false),
+                o.is_subscription = coalesce(row.is_subscription, false),
                 o.traffic_source = coalesce(row.traffic_source, 'Direct / Unknown'),
                 o.discount_percent = coalesce(row.discount_percent, 0.0),
                 o.rating = row.rating,
@@ -1450,10 +1629,19 @@ def write_store_graph_to_neo4j(
             p.first_order_repeat_buyers = row.first_order_repeat_buyers,
             p.first_order_repeat_rate = row.first_order_repeat_rate,
             p.avg_first_buyer_ltv = row.avg_first_buyer_ltv,
+            p.sample_confidence = row.sample_confidence,
+            p.smoothed_repeat_rate = row.smoothed_repeat_rate,
+            p.smoothed_avg_ltv = row.smoothed_avg_ltv,
+            p.smoothed_max_cpa_ltv = row.smoothed_max_cpa_ltv,
             p.reorder_count = row.reorder_count,
             p.reorder_customers = row.reorder_customers,
             p.avg_reorder_days = row.avg_reorder_days,
             p.median_reorder_days = row.median_reorder_days,
+            p.organic_reorder_count = row.organic_reorder_count,
+            p.subscription_reorder_count = row.subscription_reorder_count,
+            p.subscription_share = row.subscription_share,
+            p.organic_avg_reorder_days = row.organic_avg_reorder_days,
+            p.organic_median_reorder_days = row.organic_median_reorder_days,
             p.return_count = row.return_count,
             p.return_rate = row.return_rate,
             p.avg_rating = row.avg_rating,
@@ -1615,7 +1803,12 @@ def write_store_graph_to_neo4j(
             SET r.reorders = row.reorders,
                 r.unique_customers = row.unique_customers,
                 r.avg_days_between = row.avg_days_between,
-                r.median_days_between = row.median_days_between
+                r.median_days_between = row.median_days_between,
+                r.organic_reorders = row.organic_reorders,
+                r.subscription_reorders = row.subscription_reorders,
+                r.subscription_share = row.subscription_share,
+                r.organic_avg_days_between = row.organic_avg_days_between,
+                r.organic_median_days_between = row.organic_median_days_between
             """,
             rows=ro_rows,
         )

@@ -34,11 +34,11 @@ const TABS = [
 ];
 
 const SORT_OPTIONS = [
-  { id: "gateway_score", label: "Repeat score" },
+  { id: "gateway_score", label: "Cold-ad entry score" },
   { id: "first_order", label: "1st-order repeat %" },
   { id: "ltv", label: "Downstream margin" },
   { id: "margin", label: "Unit margin" },
-  { id: "bridge", label: "Bridge centrality" },
+  { id: "bridge", label: "Cross-category reach" },
 ];
 
 const CSV_TEMPLATE = [
@@ -431,7 +431,7 @@ export default function App() {
         {!liveData && loading && (
           <p className="flex items-center justify-center gap-2 py-16 text-muted">
             <Loader2 className="h-5 w-5 motion-safe:animate-spin" />
-            Loading your graph data
+            Loading your store insights
           </p>
         )}
 
@@ -440,7 +440,7 @@ export default function App() {
             <div className="rounded-2xl border border-dashed border-line bg-white p-6">
               <h2 className="text-base font-bold">No order data in "{storeId}" yet</h2>
               <p className="mt-1 text-sm text-muted">
-                Import a customer orders CSV below to populate your Neo4j graph and compute starter products, bundles, and customer groups.
+                Import a customer orders CSV below to analyze your store orders and compute starter products, bundles, and customer groups.
               </p>
             </div>
             <CsvImportCard
@@ -519,7 +519,7 @@ export default function App() {
                   </p>
                 </div>
                 <div className="rounded-2xl border border-line bg-white p-4">
-                  <p className="text-xs font-medium text-muted">Cross-category Bridge SKUs</p>
+                  <p className="text-xs font-medium text-muted">Cross-category connectors</p>
                   <p className="mt-1 text-xl font-bold tabular-nums">
                     {liveData.opportunity.bridge_skus}
                   </p>
@@ -700,11 +700,11 @@ function AuthScreen({
         <div className="text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 text-xs font-semibold text-pine-dark">
             <User className="h-3.5 w-3.5" />
-            D2C Graph Merchandising
+            D2C Repeat-Revenue Analytics
           </span>
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">Store insights</h1>
           <p className="mt-1 text-sm text-muted">
-            Discover what to sell first, next, and together using your order graph.
+            Discover what to sell first, next, and together from your store's order history.
           </p>
         </div>
 
@@ -870,6 +870,7 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
   const [targetStore, setTargetStore] = useState(storeId || "default");
   const [importMode, setImportMode] = useState("replace");
   const [preset, setPreset] = useState("auto");
+  const [excludeNonMerchandise, setExcludeNonMerchandise] = useState(true);
   const [fileName, setFileName] = useState("");
   const [csvText, setCsvText] = useState("");
   const [columnMapping, setColumnMapping] = useState({});
@@ -961,12 +962,23 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
           store_id: store,
           mode: importMode,
           column_mapping: columnMapping,
+          exclude_non_merchandise: excludeNonMerchandise,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `Status ${res.status}`);
       saveStoreMapping(store, columnMapping);
-      const skippedNote = data.skipped_rows ? ` (${data.skipped_rows} cancelled/blank rows skipped)` : "";
+      const hygieneNotes = [];
+      if (data.excluded_non_merchandise_rows) {
+        hygieneNotes.push(`${data.excluded_non_merchandise_rows} non-merchandise rows filtered`);
+      }
+      if (data.skipped_rows) {
+        hygieneNotes.push(`${data.skipped_rows} cancelled/blank rows skipped`);
+      }
+      if (data.subscription_rows_detected) {
+        hygieneNotes.push(`${data.subscription_rows_detected} subscription lines tagged`);
+      }
+      const notesSuffix = hygieneNotes.length ? ` (${hygieneNotes.join(", ")})` : "";
       const mergeInfo = data.merge || {};
       const actionNote =
         data.mode === "append"
@@ -974,7 +986,7 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
           : `Replaced "${data.store_id}" with ${data.rows_ingested} order rows`;
       setStatus({
         type: "ok",
-        text: `${actionNote}${skippedNote}: ${data.stats.products} products, ${data.stats.customers} customers, ${data.stats.repeat_transitions} repeat journeys.`,
+        text: `${actionNote}${notesSuffix}: ${data.stats.products} products, ${data.stats.customers} customers, ${data.stats.repeat_transitions} repeat journeys.`,
       });
       onStoreIngested(data.store_id);
     } catch (err) {
@@ -993,7 +1005,7 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
             Import any store orders CSV or Excel (.xlsx)
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Upload a Shopify, WooCommerce, Kaggle, or custom spreadsheet — match your columns below and import straight into Neo4j.
+            Upload a Shopify, WooCommerce, Kaggle, or custom spreadsheet — match your columns below and import your order history.
           </p>
         </div>
         <button
@@ -1056,7 +1068,7 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
             [
               "replace",
               "Replace store data",
-              "Clears existing orders in this store and rebuilds the graph from this file.",
+              "Clears existing orders in this store and rebuilds your insights from this file.",
             ],
             [
               "append",
@@ -1223,6 +1235,16 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
           </div>
         )}
 
+        <label className="flex items-center gap-2 text-xs font-medium text-ink">
+          <input
+            type="checkbox"
+            checked={excludeNonMerchandise}
+            onChange={(e) => setExcludeNonMerchandise(e.target.checked)}
+            className="h-4 w-4 accent-pine"
+          />
+          Exclude $0 freebies, gift cards &amp; shipping protection (recommended)
+        </label>
+
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
@@ -1231,10 +1253,10 @@ function CsvImportCard({ apiUrl, apiKey, authToken, storeId, onStoreIngested }) 
           >
             {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" />}
             {busy
-              ? "Building graph..."
+              ? "Analyzing orders..."
               : importMode === "append"
-                ? "Merge & update graph"
-                : "Replace & build graph"}
+                ? "Merge & update insights"
+                : "Replace & analyze orders"}
           </button>
         </div>
 
@@ -1323,7 +1345,31 @@ function Products({
                       <span>{p.name}</span>
                       {p.is_bridge_sku && (
                         <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-pine-dark">
-                          Bridge SKU
+                          Cross-category
+                        </span>
+                      )}
+                      {p.sample_confidence === "low" && (
+                        <span
+                          title={`Only ${p.first_order_buyers || 0} first-order buyers — scores smoothed toward store average`}
+                          className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-semibold text-gold"
+                        >
+                          Low sample ({p.first_order_buyers || 0})
+                        </span>
+                      )}
+                      {p.sample_confidence === "medium" && (
+                        <span
+                          title={`${p.first_order_buyers || 0} first-order buyers — moderately smoothed`}
+                          className="rounded-full border border-line bg-page px-2 py-0.5 text-[11px] font-medium text-muted"
+                        >
+                          Medium sample ({p.first_order_buyers || 0})
+                        </span>
+                      )}
+                      {p.cost_estimated && (
+                        <span
+                          title="Unit cost was not provided in the CSV and was estimated at 35% of price"
+                          className="rounded-full border border-line bg-page px-2 py-0.5 text-[11px] font-medium text-muted"
+                        >
+                          Est. margin
                         </span>
                       )}
                       {p.toxic_warning && (
@@ -1341,11 +1387,21 @@ function Products({
                       {p.category}, {money(p.price)} · {percent(p.margin_pct)} margin
                       {p.first_order_repeat_rate > 0 &&
                         ` · ${percent(p.first_order_repeat_rate)} 1st-order repeat`}
-                      {p.max_cpa_ltv > 0 && ` · ${money(p.max_cpa_ltv)} max CPA`}
+                      {(p.smoothed_max_cpa_ltv ?? p.max_cpa_ltv) > 0 && (
+                        <span
+                          title={
+                            p.smoothed_max_cpa_ltv != null && p.max_cpa_ltv != null
+                              ? `Smoothed safe max CPA: ${money(p.smoothed_max_cpa_ltv)} (raw: ${money(p.max_cpa_ltv)})`
+                              : undefined
+                          }
+                        >
+                          {` · ${money(p.smoothed_max_cpa_ltv ?? p.max_cpa_ltv)} safe max CPA`}
+                        </span>
+                      )}
                       {p.avg_rating != null && ` · ${p.avg_rating}★`}
                     </span>
                   </span>
-                  <span className="w-24 shrink-0 sm:w-36" title={`Gateway score ${p.gateway_score}`}>
+                  <span className="w-24 shrink-0 sm:w-36" title={`Cold-ad entry score ${p.gateway_score}`}>
                     <span className="block h-2 rounded-full bg-line">
                       <span
                         className="block h-2 rounded-full bg-pine"
@@ -1358,7 +1414,7 @@ function Products({
                         : sortBy === "margin"
                           ? `${money(p.margin)} unit`
                           : sortBy === "bridge"
-                            ? `${p.cross_persona_links || 0} bridges`
+                            ? `${p.cross_persona_links || 0} cross-groups`
                             : `${p.repeat_transitions_triggered} repeats`}
                     </span>
                   </span>
@@ -1442,10 +1498,10 @@ function ProductGraphExplorer({ sku, apiUrl, authToken, storeId, onPickSku }) {
   return (
     <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">Product graph & multi-hop journeys</h3>
+        <h3 className="text-sm font-bold">Next-order &amp; bundle map</h3>
         {journey.center?.is_bridge_sku && (
           <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-pine-dark">
-            Bridge SKU
+            Cross-category
           </span>
         )}
       </div>
@@ -1890,50 +1946,98 @@ function Bundles({ bundles, kits, upgrades }) {
 }
 
 function Replenishment({ items }) {
+  const [organicOnly, setOrganicOnly] = useState(false);
   if (items.length === 0) {
     return <Empty>No same-SKU repeat reorders recorded yet.</Empty>;
   }
 
+  const shown = organicOnly
+    ? items.filter((item) => (item.organic_reorder_count ?? item.reorder_count ?? 0) > 0)
+    : items;
+
   return (
     <section>
-      <p className="mb-4 text-sm text-muted">
-        Products customers reorder on their own. Ideal candidates for Subscribe & Save or timed refill reminders.
-      </p>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
-            <tr>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Reorders</th>
-              <th className="px-4 py-3">Repeat buyers</th>
-              <th className="px-4 py-3">Median cadence</th>
-              <th className="px-4 py-3">Unit margin</th>
-              <th className="px-4 py-3 text-right">Refill revenue</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {items.map((item) => (
-              <tr key={item.sku}>
-                <td className="px-4 py-3">
-                  <div className="font-semibold">{item.name}</div>
-                  <div className="text-xs text-muted">
-                    {item.sku} · {item.category}
-                  </div>
-                </td>
-                <td className="px-4 py-3 font-semibold tabular-nums">{item.reorder_count}</td>
-                <td className="px-4 py-3 tabular-nums">{item.reorder_customers}</td>
-                <td className="px-4 py-3 tabular-nums">
-                  Every {Math.round(item.median_reorder_days || item.avg_reorder_days || 30)} days
-                </td>
-                <td className="px-4 py-3 tabular-nums">{money(item.margin)}</td>
-                <td className="px-4 py-3 text-right font-semibold text-pine tabular-nums">
-                  {money(item.replenishment_revenue)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          Products customers reorder over time. Ideal candidates for Subscribe &amp; Save or timed refill reminders.
+        </p>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={organicOnly}
+            onChange={(e) => setOrganicOnly(e.target.checked)}
+            className="h-4 w-4 accent-pine"
+          />
+          Organic reorders only (hide auto-renew subscriptions)
+        </label>
       </div>
+      {shown.length === 0 ? (
+        <Empty>No organic (non-subscription) reorders found yet.</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
+              <tr>
+                <th className="px-4 py-3">Product</th>
+                <th className="px-4 py-3">Reorders</th>
+                <th className="px-4 py-3">Repeat buyers</th>
+                <th className="px-4 py-3">Median cadence</th>
+                <th className="px-4 py-3">Unit margin</th>
+                <th className="px-4 py-3 text-right">Refill revenue</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {shown.map((item) => {
+                const subShare = Number(item.subscription_share || 0);
+                const displayCount = organicOnly
+                  ? item.organic_reorder_count ?? item.reorder_count
+                  : item.reorder_count;
+                const cadenceDays = organicOnly
+                  ? item.organic_median_reorder_days || item.median_reorder_days || item.avg_reorder_days || 30
+                  : item.median_reorder_days || item.avg_reorder_days || 30;
+                return (
+                  <tr key={item.sku}>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                        <span>{item.name}</span>
+                        {subShare > 0 && (
+                          <span className="rounded-full bg-mint px-2 py-0.5 text-[11px] font-semibold text-pine-dark">
+                            {percent(subShare)} auto-renew
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted">
+                        {item.sku} · {item.category}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      <span className="font-semibold">{displayCount}</span>
+                      {!organicOnly && subShare > 0 && (
+                        <span className="block text-xs text-muted">
+                          {item.organic_reorder_count ?? 0} organic · {item.subscription_reorder_count ?? 0} sub
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{item.reorder_customers}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      Every {Math.round(cadenceDays)} days
+                      {!organicOnly && item.organic_median_reorder_days && subShare > 0 && (
+                        <span className="block text-xs text-muted">
+                          Organic: {Math.round(item.organic_median_reorder_days)}d
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{money(item.margin)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-pine tabular-nums">
+                      {money(item.replenishment_revenue)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -2032,7 +2136,7 @@ function Groups({
 
       <section>
         <p className="mb-4 text-sm text-muted">
-          Buyer-persona communities detected by Louvain. Export any group as a Meta lookalike or Klaviyo campaign seed.
+          Customer groups who buy similar products. Export any group as a Meta lookalike or Klaviyo campaign seed.
         </p>
         {personas.length === 0 ? (
           <Empty>No customer groups found yet.</Empty>
@@ -2289,7 +2393,7 @@ function Operations({
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <h2 className="text-base font-bold">One-click marketing &amp; audit exports</h2>
           <p className="mt-1 text-sm text-muted">
-            Push graph insights into Klaviyo/Meta or print a client-ready Executive Audit Report.
+            Push repeat-purchase insights into Klaviyo/Meta or print a client-ready Executive Audit Report.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <button
@@ -2304,6 +2408,19 @@ function Operations({
             >
               <Download className="h-4 w-4" />
               Klaviyo flow triggers CSV
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                openWithAuth(
+                  `${apiUrl}/exports/klaviyo-profiles?store_id=${encodeURIComponent(storeId)}&format=csv`,
+                  authToken
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-lg bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-pine-dark"
+            >
+              <Download className="h-4 w-4" />
+              Klaviyo customer profiles CSV
             </button>
             <button
               type="button"
@@ -2335,9 +2452,9 @@ function Operations({
         </div>
 
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 className="text-base font-bold">Aura Graph Data Science batch</h2>
+          <h2 className="text-base font-bold">Advanced cloud recalculation (optional)</h2>
           <p className="mt-1 text-sm text-muted">
-            Optional: recompute Node Similarity, LTV Article Rank, and Louvain clustering via managed Neo4j Aura GDS.
+            Optional: run cloud-scale clustering and similarity recalculation for very large catalogs.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
@@ -2346,7 +2463,7 @@ function Operations({
               onClick={handleRunGds}
               className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-pine disabled:opacity-60"
             >
-              {gdsBusy ? "Running GDS..." : `Run Aura GDS for "${storeId}"`}
+              {gdsBusy ? "Recalculating..." : `Run cloud recalculation for "${storeId}"`}
             </button>
           </div>
           {gdsMsg && <p className="mt-3 text-xs font-medium text-pine-dark">{gdsMsg}</p>}

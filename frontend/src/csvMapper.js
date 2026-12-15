@@ -13,6 +13,8 @@ export const CANONICAL_FIELDS = [
   { key: "rating", label: "Rating (optional)", required: false },
   { key: "is_returned", label: "Returned flag (optional)", required: false },
   { key: "inventory_qty", label: "Stock qty (optional)", required: false },
+  { key: "is_subscription", label: "Subscription / Selling plan (optional)", required: false },
+  { key: "order_tags", label: "Order tags (optional)", required: false },
 ];
 
 export function getMissingRequiredFields(mapping) {
@@ -58,6 +60,8 @@ const ALIASES = {
     rating: ["rating", "review_rating", "stars"],
     is_returned: ["is_returned", "returned", "return_flag"],
     inventory_qty: ["inventory_qty", "inventory", "stock", "stock on hand", "qty available"],
+    is_subscription: ["is_subscription", "subscription", "selling plan", "selling plan name", "order type", "recurring", "autoship"],
+    order_tags: ["tags", "order tags", "lineitem properties"],
   },
   shopify: {
     order_id: ["name", "order_id", "id"],
@@ -69,6 +73,8 @@ const ALIASES = {
     price: ["lineitem price", "price"],
     unit_cost: ["unit_cost", "cost"],
     qty: ["lineitem quantity", "qty", "quantity"],
+    is_subscription: ["selling plan name", "selling plan", "subscription"],
+    order_tags: ["tags"],
   },
   woocommerce: {
     order_id: ["order number", "order id", "order_id"],
