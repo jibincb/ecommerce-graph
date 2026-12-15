@@ -374,6 +374,9 @@ def get_gateway_skus(
         round(coalesce(p.return_rate, 0.0), 4) AS return_rate,
         p.avg_rating AS avg_rating,
         p.inventory_qty AS inventory_qty,
+        p.daily_velocity AS daily_velocity,
+        p.days_of_stock_left AS days_of_stock_left,
+        p.stockout_risk AS stockout_risk,
         coalesce(p.toxic_warning, false) AS toxic_warning,
         round(coalesce(p.max_cpa_first_order, p.margin, p.price * 0.65), 2) AS max_cpa_first_order,
         round(coalesce(p.max_cpa_ltv, coalesce(p.avg_first_buyer_ltv, p.price) * coalesce(p.margin_pct, 0.65)), 2) AS max_cpa_ltv,
@@ -957,6 +960,7 @@ def get_revenue_opportunity(store_id: str = Depends(resolve_store_id)):
         round(sum(coalesce(p.reorder_count, 0) * p.price), 2) AS refill_rev,
         sum(CASE WHEN coalesce(p.toxic_warning, false) THEN 1 ELSE 0 END) AS toxic_skus,
         sum(CASE WHEN p.inventory_qty IS NOT NULL AND p.inventory_qty <= 0 THEN 1 ELSE 0 END) AS out_of_stock_skus,
+        sum(CASE WHEN p.stockout_risk = 'low_runway' THEN 1 ELSE 0 END) AS low_runway_skus,
         sum(CASE WHEN coalesce(p.is_bridge_sku, false) THEN 1 ELSE 0 END) AS bridge_skus
     """
     c_rec = driver.execute_query(cust_q, store_id=store_id)[0]
@@ -985,6 +989,7 @@ def get_revenue_opportunity(store_id: str = Depends(resolve_store_id)):
         "missed_bundles": b_d.get("missed_bundles") or 0,
         "toxic_skus": r_d.get("toxic_skus") or 0,
         "out_of_stock_skus": r_d.get("out_of_stock_skus") or 0,
+        "low_runway_skus": r_d.get("low_runway_skus") or 0,
         "bridge_skus": r_d.get("bridge_skus") or 0,
     }
 
@@ -1057,6 +1062,141 @@ def get_cohort_comparison(
             "repeat_rate_pts": round(recent["repeat_rate"] - prior["repeat_rate"], 4),
         },
     }
+
+
+@app.get("/insights/discount-impact")
+def get_discount_impact(store_id: str = Depends(resolve_store_id)):
+    """Compare repeat rate, VIP conversion, and LTV across full-price vs. discounted first orders."""
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (c:Customer)
+        WHERE (c.store_id = $store_id OR (c.store_id IS NULL AND $store_id = 'default'))
+        RETURN
+            coalesce(c.avg_discount_pct, 0.0) AS discount_pct,
+            coalesce(c.order_count, 1) AS order_count,
+            coalesce(c.total_spend, 0.0) AS total_spend,
+            coalesce(c.total_margin, 0.0) AS total_margin,
+            c.segment AS segment
+        """,
+        store_id=store_id,
+    )
+    buckets: dict[str, list[dict[str, Any]]] = {
+        "Full price (0% off)": [],
+        "Light promo (1-15% off)": [],
+        "Heavy discount (>15% off)": [],
+    }
+    for rec in records:
+        row = rec.data()
+        disc = float(row.get("discount_pct") or 0.0)
+        if disc <= 0.01:
+            buckets["Full price (0% off)"].append(row)
+        elif disc <= 15.0:
+            buckets["Light promo (1-15% off)"].append(row)
+        else:
+            buckets["Heavy discount (>15% off)"].append(row)
+
+    out = []
+    for label, group in buckets.items():
+        n = len(group)
+        if n == 0:
+            continue
+        repeats = sum(1 for r in group if (r.get("order_count") or 1) >= 2)
+        vips = sum(1 for r in group if (r.get("order_count") or 1) >= 3)
+        avg_ltv = round(sum(float(r.get("total_spend") or 0.0) for r in group) / n, 2)
+        avg_margin = round(sum(float(r.get("total_margin") or 0.0) for r in group) / n, 2)
+        out.append(
+            {
+                "tier": label,
+                "customers": n,
+                "repeat_rate": round(repeats / n, 4),
+                "vip_rate": round(vips / n, 4),
+                "avg_ltv": avg_ltv,
+                "avg_margin": avg_margin,
+            }
+        )
+    return out
+
+
+@app.get("/insights/alerts")
+def get_store_alerts(store_id: str = Depends(resolve_store_id)):
+    """Return prioritized, actionable store health and revenue alerts."""
+    prod_recs, _, _ = driver.execute_query(
+        f"""
+        MATCH (p:Product)
+        WHERE {STORE_FILTER_P}
+        RETURN p.sku AS sku,
+               p.name AS name,
+               p.gateway_score AS gateway_score,
+               p.inventory_qty AS inventory_qty,
+               p.days_of_stock_left AS days_of_stock_left,
+               p.stockout_risk AS stockout_risk,
+               coalesce(p.toxic_warning, false) AS toxic_warning,
+               round(coalesce(p.return_rate, 0.0), 4) AS return_rate
+        ORDER BY coalesce(p.gateway_score, 0.0) DESC
+        """,
+        store_id=store_id,
+    )
+    cust_recs, _, _ = driver.execute_query(
+        f"""
+        MATCH (c:Customer)
+        WHERE {STORE_FILTER_C}
+        RETURN
+            sum(CASE WHEN c.churn_risk = 'high' AND c.order_count >= 3 THEN 1 ELSE 0 END) AS overdue_vips,
+            sum(CASE WHEN c.churn_risk = 'high' THEN 1 ELSE 0 END) AS high_churn
+        """,
+        store_id=store_id,
+    )
+
+    alerts: list[dict[str, Any]] = []
+    for r in prod_recs:
+        p = r.data()
+        risk = p.get("stockout_risk")
+        if risk == "out_of_stock":
+            alerts.append(
+                {
+                    "id": f"oos-{p['sku']}",
+                    "severity": "high",
+                    "tab": "products",
+                    "title": f"Pause ads on {p['name']} ({p['sku']}) — out of stock",
+                    "detail": "Inventory is 0. Sending cold ad traffic here wastes spend.",
+                }
+            )
+        elif risk == "low_runway":
+            days = p.get("days_of_stock_left")
+            alerts.append(
+                {
+                    "id": f"runway-{p['sku']}",
+                    "severity": "medium",
+                    "tab": "products",
+                    "title": f"Low stock runway on {p['name']} (~{days}d left)",
+                    "detail": f"{p.get('inventory_qty')} units left at current 30-day velocity. Reorder or cap ad spend.",
+                }
+            )
+        if p.get("toxic_warning"):
+            ret_pct = round(float(p.get("return_rate") or 0.0) * 100)
+            alerts.append(
+                {
+                    "id": f"toxic-{p['sku']}",
+                    "severity": "medium",
+                    "tab": "products",
+                    "title": f"High return rate on {p['name']} ({ret_pct}%)",
+                    "detail": "Review product sizing/description or exclude from cold-traffic ads.",
+                }
+            )
+
+    c_d = cust_recs[0].data() if cust_recs else {}
+    overdue_vips = c_d.get("overdue_vips") or 0
+    if overdue_vips > 0:
+        alerts.append(
+            {
+                "id": "overdue-vips",
+                "severity": "high",
+                "tab": "operations",
+                "title": f"{overdue_vips} VIP repeat buyers are overdue for reorder",
+                "detail": "Export Klaviyo customer profiles CSV and trigger a win-back flow.",
+            }
+        )
+    return alerts[:6]
 
 
 @app.get("/insights/upgrades")

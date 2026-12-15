@@ -693,7 +693,7 @@ def build_graph_payload(
         lambda: {"returns": 0, "total_qty": 0}
     )
     prod_quality: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"total_lines": 0, "returns": 0, "ratings": [], "inventory_qty": None}
+        lambda: {"total_lines": 0, "returns": 0, "ratings": [], "inventory_qty": None, "sales": []}
     )
     cust_meta: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
@@ -707,6 +707,7 @@ def build_graph_payload(
         }
     )
 
+    min_order_date: date | None = None
     max_order_date: date | None = None
 
     for row in rows:
@@ -721,6 +722,8 @@ def build_graph_payload(
         margin_pct = round((margin / price), 4) if price > 0 else 0.0
         is_ret = bool(row.get("is_returned", False))
 
+        if min_order_date is None or odate < min_order_date:
+            min_order_date = odate
         if max_order_date is None or odate > max_order_date:
             max_order_date = odate
 
@@ -739,6 +742,8 @@ def build_graph_payload(
 
         pq = prod_quality[sku]
         pq["total_lines"] += 1
+        if not is_ret:
+            pq["sales"].append((odate, qty))
         if row.get("rating") is not None:
             pq["ratings"].append(float(row["rating"]))
         if row.get("inventory_qty") is not None:
@@ -928,6 +933,17 @@ def build_graph_payload(
             "return_count": cm["returns"],
         }
 
+    vel_window_days = (
+        min(30, max(1, (max_order_date - min_order_date).days + 1))
+        if (max_order_date and min_order_date)
+        else 30
+    )
+    vel_cutoff = (
+        max_order_date - timedelta(days=vel_window_days - 1)
+        if max_order_date
+        else None
+    )
+
     for sku, p in products.items():
         pq = prod_quality[sku]
         total_lines = pq["total_lines"]
@@ -935,11 +951,31 @@ def build_graph_payload(
         ret_rate = round(ret_count / total_lines, 4) if total_lines > 0 else 0.0
         ratings = pq["ratings"]
         avg_rating = round(sum(ratings) / len(ratings), 2) if ratings else None
+        recent_units = (
+            sum(q for d, q in pq["sales"] if vel_cutoff is None or d >= vel_cutoff)
+        )
+        daily_velocity = round(recent_units / vel_window_days, 2)
+        inv_qty = pq["inventory_qty"]
+        if inv_qty is None:
+            days_left = None
+            stockout_risk = None
+        elif inv_qty <= 0:
+            days_left = 0.0
+            stockout_risk = "out_of_stock"
+        elif daily_velocity > 0:
+            days_left = round(inv_qty / daily_velocity, 1)
+            stockout_risk = "low_runway" if days_left <= 14.0 else "healthy"
+        else:
+            days_left = None
+            stockout_risk = "healthy"
         p["return_count"] = ret_count
         p["return_rate"] = ret_rate
         p["avg_rating"] = avg_rating
         p["rating_count"] = len(ratings)
-        p["inventory_qty"] = pq["inventory_qty"]
+        p["inventory_qty"] = inv_qty
+        p["daily_velocity"] = daily_velocity
+        p["days_of_stock_left"] = days_left
+        p["stockout_risk"] = stockout_risk
         p["toxic_warning"] = bool(ret_rate >= 0.15 or (avg_rating is not None and avg_rating < 3.0))
 
     followed_rows: list[dict[str, Any]] = []
@@ -1647,6 +1683,9 @@ def write_store_graph_to_neo4j(
             p.avg_rating = row.avg_rating,
             p.rating_count = row.rating_count,
             p.inventory_qty = row.inventory_qty,
+            p.daily_velocity = row.daily_velocity,
+            p.days_of_stock_left = row.days_of_stock_left,
+            p.stockout_risk = row.stockout_risk,
             p.toxic_warning = row.toxic_warning,
             p.gateway_score = row.gateway_score,
             p.first_order_gateway_score = row.first_order_gateway_score,

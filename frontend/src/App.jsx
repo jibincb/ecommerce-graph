@@ -206,6 +206,8 @@ export default function App() {
         opportunity,
         cohortCompare,
         upgrades,
+        discountImpact,
+        alerts,
         stores,
       ] = await Promise.all([
         getWithStore(`/gateway-skus?sort_by=${encodeURIComponent(sortBy)}`, activeStore),
@@ -220,6 +222,8 @@ export default function App() {
         getWithStore("/insights/opportunity", activeStore),
         getWithStore(`/insights/cohort-compare?window_days=${windowDays}`, activeStore),
         getWithStore("/insights/upgrades", activeStore),
+        getWithStore("/insights/discount-impact", activeStore),
+        getWithStore("/insights/alerts", activeStore),
         fetch(`${apiUrl}/stores`, { signal: controller.signal, headers: reqHeaders }).then((r) =>
           r.ok ? r.json() : allowedStores.map((s) => ({ store_id: s }))
         ),
@@ -239,6 +243,8 @@ export default function App() {
         opportunity,
         cohortCompare,
         upgrades,
+        discountImpact,
+        alerts,
         stores,
       });
       setResult({ key, error: "" });
@@ -535,11 +541,41 @@ export default function App() {
                 <div className="rounded-2xl border border-line bg-white p-4">
                   <p className="text-xs font-medium text-muted">Catalog health alerts</p>
                   <p className="mt-1 text-xl font-bold tabular-nums">
-                    {liveData.opportunity.toxic_skus + liveData.opportunity.out_of_stock_skus}
+                    {liveData.opportunity.toxic_skus + liveData.opportunity.out_of_stock_skus + (liveData.opportunity.low_runway_skus || 0)}
                   </p>
                   <p className="mt-0.5 text-xs text-muted">
                     {liveData.opportunity.toxic_skus} high-return · {liveData.opportunity.out_of_stock_skus} out of stock
+                    {(liveData.opportunity.low_runway_skus || 0) > 0 && ` · ${liveData.opportunity.low_runway_skus} low stock`}
                   </p>
+                </div>
+              </section>
+            )}
+
+            {(liveData.alerts || []).length > 0 && (
+              <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
+                    <AlertCircle className="h-4 w-4 text-gold" />
+                    Action alerts ({liveData.alerts.length})
+                  </h2>
+                  <span className="text-xs text-muted">Click an alert to jump to the fix</span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {liveData.alerts.slice(0, 4).map((al) => (
+                    <button
+                      key={al.id}
+                      type="button"
+                      onClick={() => setTab(al.tab || "products")}
+                      className={`rounded-xl border px-3.5 py-2.5 text-left transition hover:border-pine ${
+                        al.severity === "high"
+                          ? "border-gold/40 bg-gold-soft/40"
+                          : "border-line bg-page"
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold text-ink">{al.title}</span>
+                      <span className="mt-0.5 block text-[11px] text-muted">{al.detail}</span>
+                    </button>
+                  ))}
                 </div>
               </section>
             )}
@@ -590,6 +626,7 @@ export default function App() {
                 personas={liveData.personas || []}
                 segments={liveData.segments || { summary: {}, at_risk_customers: [] }}
                 channels={liveData.channels || []}
+                discountImpact={liveData.discountImpact || []}
                 futureVips={liveData.futureVips || []}
                 cohortCompare={liveData.cohortCompare}
                 windowDays={windowDays}
@@ -1382,6 +1419,14 @@ function Products({
                           Out of stock
                         </span>
                       )}
+                      {p.stockout_risk === "low_runway" && p.days_of_stock_left != null && (
+                        <span
+                          title={`${p.inventory_qty} units left at ${p.daily_velocity}/day 30-day velocity`}
+                          className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-semibold text-gold"
+                        >
+                          Low stock ({Math.round(p.days_of_stock_left)}d left)
+                        </span>
+                      )}
                     </span>
                     <span className="block text-xs text-muted sm:text-sm">
                       {p.category}, {money(p.price)} · {percent(p.margin_pct)} margin
@@ -2046,6 +2091,7 @@ function Groups({
   personas,
   segments,
   channels,
+  discountImpact,
   futureVips,
   cohortCompare,
   windowDays,
@@ -2210,6 +2256,45 @@ function Groups({
                     <td className="px-4 py-3 tabular-nums">{ch.avg_discount_pct}%</td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums">
                       {money(ch.avg_ltv)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {discountImpact.length > 0 && (
+        <section>
+          <h2 className="mb-1 text-base font-bold">Discount vs. full-price repeat quality</h2>
+          <p className="mb-4 text-sm text-muted">
+            See whether promo-code buyers come back at full price or churn after one discounted order.
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-page text-xs font-semibold text-muted">
+                <tr>
+                  <th className="px-4 py-3">Offer tier</th>
+                  <th className="px-4 py-3">Buyers</th>
+                  <th className="px-4 py-3">Repeat rate</th>
+                  <th className="px-4 py-3">VIP rate</th>
+                  <th className="px-4 py-3">Avg margin</th>
+                  <th className="px-4 py-3 text-right">Avg LTV</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {discountImpact.map((d) => (
+                  <tr key={d.tier}>
+                    <td className="px-4 py-3 font-semibold">{d.tier}</td>
+                    <td className="px-4 py-3 tabular-nums">{d.customers}</td>
+                    <td className="px-4 py-3 tabular-nums">{percent(d.repeat_rate)}</td>
+                    <td className="px-4 py-3 font-semibold text-pine tabular-nums">
+                      {percent(d.vip_rate)}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">{money(d.avg_margin)}</td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                      {money(d.avg_ltv)}
                     </td>
                   </tr>
                 ))}
@@ -2471,16 +2556,30 @@ function Operations({
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-        <h2 className="text-base font-bold">Drop-in storefront cart upsell API</h2>
+        <h2 className="text-base font-bold">Shopify Cart Drawer Upsell Widget</h2>
         <p className="mt-1 text-sm text-muted">
-          Call this endpoint from your Shopify cart drawer or checkout script for real-time exclusions-aware & stock-safe upsells.
+          Paste this snippet into your Shopify theme's cart drawer template to show stock-safe, exclusions-aware upsells automatically.
         </p>
         <pre className="mt-3 overflow-x-auto rounded-xl border border-line bg-page p-3 font-mono text-xs text-ink">
-{`fetch("${apiUrl}/recommend/cart?store_id=${encodeURIComponent(storeId)}", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ skus: ["${skus[0]?.sku || "CLN-01"}"], limit: 3 })
-}).then(r => r.json());`}
+{`<div id="si-cart-upsells" class="si-upsells"></div>
+<script>
+(async function () {
+  const cart = await fetch('/cart.js').then(r => r.json());
+  const skus = cart.items.map(i => i.sku).filter(Boolean);
+  if (!skus.length) return;
+  const res = await fetch("${apiUrl}/recommend/cart?store_id=${encodeURIComponent(storeId)}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ skus, limit: 3 })
+  }).then(r => r.json());
+  const el = document.getElementById('si-cart-upsells');
+  if (!el || !res.recommendations?.length) return;
+  el.innerHTML = '<h4>Complete your routine</h4>' + res.recommendations.map(r =>
+    '<div style="display:flex;justify-content:space-between;padding:6px 0">' +
+    '<span>' + r.name + '</span><strong>$' + Number(r.price).toFixed(2) + '</strong></div>'
+  ).join('');
+})();
+</script>`}
         </pre>
       </section>
 

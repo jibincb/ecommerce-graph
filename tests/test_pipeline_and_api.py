@@ -601,6 +601,46 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(len(json_resp), 1)
         self.assertEqual(json_resp[0]["recommended_next_sku"], "SRM-02")
 
+    def test_inventory_runway_discount_impact_and_alerts(self):
+        # 1. Inventory runway calculation
+        inv_csv = (
+            "order_id,customer_id,order_date,sku,product_name,category,price,qty,inventory_qty\n"
+            "O1,C1,2026-01-01,SK-1,Serum,Skincare,30.0,10,5\n"
+            "O2,C2,2026-01-10,SK-1,Serum,Skincare,30.0,20,5\n"
+        )
+        rows = gp.parse_orders_csv_text(inv_csv)
+        enriched = gp.compute_local_graph_analytics(gp.build_graph_payload(rows))
+        p = enriched["products"]["SK-1"]
+        self.assertEqual(p["stockout_risk"], "low_runway")
+        self.assertLessEqual(p["days_of_stock_left"], 14.0)
+
+        # 2. Discount impact endpoint
+        self.mock_driver.execute_query.return_value = (
+            [
+                FakeRecord({"discount_pct": 0.0, "order_count": 3, "total_spend": 120.0, "total_margin": 80.0, "segment": "vip_repeat"}),
+                FakeRecord({"discount_pct": 25.0, "order_count": 1, "total_spend": 25.0, "total_margin": 10.0, "segment": "one_and_done"}),
+            ],
+            None,
+            None,
+        )
+        di = main.get_discount_impact(store_id="default")
+        self.assertEqual(len(di), 2)
+        self.assertEqual(di[0]["tier"], "Full price (0% off)")
+        self.assertEqual(di[0]["vip_rate"], 1.0)
+        self.assertEqual(di[1]["tier"], "Heavy discount (>15% off)")
+        self.assertEqual(di[1]["repeat_rate"], 0.0)
+
+        # 3. Store alerts endpoint
+        self.mock_driver.execute_query.side_effect = [
+            ([FakeRecord({"sku": "SK-1", "name": "Serum", "gateway_score": 0.5, "inventory_qty": 5, "days_of_stock_left": 1.7, "stockout_risk": "low_runway", "toxic_warning": True, "return_rate": 0.2})], None, None),
+            ([FakeRecord({"overdue_vips": 4, "high_churn": 8})], None, None),
+        ]
+        alerts = main.get_store_alerts(store_id="default")
+        self.assertEqual(len(alerts), 3)
+        self.assertTrue(any("Low stock runway" in a["title"] for a in alerts))
+        self.assertTrue(any("High return rate" in a["title"] for a in alerts))
+        self.assertTrue(any("VIP repeat buyers" in a["title"] for a in alerts))
+
 
 if __name__ == "__main__":
     unittest.main()
