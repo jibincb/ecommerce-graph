@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Empty from "../components/Empty";
+import PageHeader from "../components/PageHeader";
 import { money, percent } from "../utils/format";
 
 export default function BundlesPage({ bundles, kits, upgrades }) {
@@ -9,6 +10,11 @@ export default function BundlesPage({ bundles, kits, upgrades }) {
 
   return (
     <div className="space-y-8">
+      <PageHeader
+        title="Bundles, Routine Kits & Upgrades"
+        purpose="Finds products that your customers already buy together (or across separate orders) so you can lift average order size without hurting profit."
+        action="Create Shopify bundles for 'Missed opportunity' pairs and feature 3-step kits on your product pages."
+      />
       {upgrades.length > 0 && (
         <section>
           <h2 className="text-base font-bold">Starter → Full-Size Upgrades</h2>

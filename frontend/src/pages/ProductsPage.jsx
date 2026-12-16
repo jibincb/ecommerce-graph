@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { money, percent } from "../utils/format";
 
 const SORT_OPTIONS = [
@@ -39,7 +40,13 @@ export default function ProductsPage({
   };
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+    <div className="space-y-6">
+      <PageHeader
+        title="Starter Products & Follow-Up Offers"
+        purpose="Shows which products turn first-time buyers into repeat customers, how much ad spend each product can safely afford, and what to pitch next."
+        action="Pick a top-ranked product for cold ads, then use the right-hand panel to set up its post-purchase email."
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted">
@@ -172,6 +179,7 @@ export default function ProductsPage({
           storeId={storeId}
           onPickSku={pick}
         />
+      </div>
       </div>
     </div>
   );

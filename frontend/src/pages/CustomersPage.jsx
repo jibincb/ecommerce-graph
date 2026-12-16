@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { openWithAuth } from "../api/client";
 import Empty from "../components/Empty";
+import PageHeader from "../components/PageHeader";
 import { money, percent } from "../utils/format";
 
 const SEGMENT_LABELS = {
@@ -8,6 +9,23 @@ const SEGMENT_LABELS = {
   repeat: "Repeat (2 orders)",
   one_and_done: "1-time buyer",
 };
+
+function labelBuyerGroup(group, index) {
+  const counts = {};
+  for (const prod of group.products || []) {
+    const cat = (prod.category || "").trim();
+    if (cat && cat.toLowerCase() !== "general") {
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+  }
+  const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 1) return `${ranked[0][0]} Shoppers`;
+  if (ranked.length >= 2) {
+    if (ranked[0][1] >= ranked[1][1] * 2) return `${ranked[0][0]} Routine Buyers`;
+    return `${ranked[0][0]} & ${ranked[1][0]} Buyers`;
+  }
+  return `Shopper Group ${index + 1}`;
+}
 
 export default function CustomersPage({
   personas,
@@ -35,8 +53,15 @@ export default function CustomersPage({
     );
   };
 
+  const meaningfulGroups = (personas || []).filter((g) => (g.products || []).length >= 2);
+
   return (
     <div className="space-y-8">
+      <PageHeader
+        title="Customers, Promos & Shopper Groups"
+        purpose="Explains who your best buyers are, whether discounts bring loyal customers or one-time bargain hunters, and who is overdue for a win-back email."
+        action="Export any Shopper Group for targeted Meta Lookalike ads, or export overdue buyers on Campaigns & Exports."
+      />
       {recentCohort.orders > 0 && (
         <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -181,52 +206,56 @@ export default function CustomersPage({
         </section>
       )}
 
-      <section>
-        <h2 className="mb-1 text-base font-bold">Buyer groups</h2>
-        <p className="mb-4 text-sm text-muted">
-          Customers grouped by the products they buy together. Export any group as a Meta lookalike or Klaviyo campaign list.
-        </p>
-        {personas.length === 0 ? (
-          <Empty>No customer groups found yet.</Empty>
-        ) : (
+      {meaningfulGroups.length > 0 && (
+        <section>
+          <h2 className="mb-1 text-base font-bold">Shopper groups (product routines)</h2>
+          <p className="mb-4 text-sm text-muted">
+            Products that naturally attract the same type of customer. Use these groups to build dedicated collection pages, 3-step kits, or targeted Meta Lookalike audiences.
+          </p>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {personas.map((p, i) => (
-              <li
-                key={p.persona_id}
-                className="flex flex-col rounded-2xl border border-line bg-white p-5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-semibold">Group {i + 1}</h3>
-                    <p className="text-xs text-muted">
-                      {p.customer_count ?? 0} buyers · {p.vip_count ?? 0} VIPs ·{" "}
-                      {money(p.avg_customer_ltv || p.avg_sku_price)} avg spend
-                    </p>
+            {meaningfulGroups.map((p, i) => {
+              const groupTitle = labelBuyerGroup(p, i);
+              return (
+                <li
+                  key={p.persona_id}
+                  className="flex flex-col rounded-2xl border border-line bg-white p-5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-semibold text-ink">{groupTitle}</h3>
+                      <p className="text-xs text-muted">
+                        {p.customer_count ?? 0} buyers · {p.vip_count ?? 0} VIPs ·{" "}
+                        {money(p.avg_customer_ltv || p.avg_sku_price)} avg spend
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => exportPersonaAudience(p.persona_id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-pine"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Export
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => exportPersonaAudience(p.persona_id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-pine"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    CSV
-                  </button>
-                </div>
-                <ul className="mt-3 divide-y divide-line border-t border-line">
-                  {p.products.map((prod) => (
-                    <li key={prod.sku} className="flex justify-between py-2.5 text-sm">
-                      <span>{prod.name}</span>
-                      <span className="text-xs text-muted tabular-nums">
-                        {prod.price ? money(prod.price) : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+                  <ul className="mt-3 divide-y divide-line border-t border-line">
+                    {p.products.map((prod) => (
+                      <li key={prod.sku} className="flex justify-between py-2.5 text-sm">
+                        <span>{prod.name}</span>
+                        <span className="text-xs text-muted tabular-nums">
+                          {prod.price ? money(prod.price) : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-auto border-t border-line pt-3 text-[11px] text-pine-dark">
+                    <strong>How to use:</strong> Export as a Meta Lookalike seed or feature these items together in one collection.
+                  </p>
+                </li>
+              );
+            })}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       {futureVips.length > 0 && (
         <section>

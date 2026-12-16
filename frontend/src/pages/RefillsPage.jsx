@@ -1,12 +1,22 @@
 import { useState } from "react";
 import Empty from "../components/Empty";
+import PageHeader from "../components/PageHeader";
 import { money, percent } from "../utils/format";
 
 export default function RefillsPage({ items }) {
   const [organicOnly, setOrganicOnly] = useState(false);
 
   if (items.length === 0) {
-    return <Empty>No same-product repeat reorders recorded yet.</Empty>;
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Refills & Repeat Timing"
+          purpose="Shows which products customers run out of and reorder on their own, and the exact day they typically come back."
+          action="Set up timed refill reminder emails or Subscribe & Save offers 3–5 days before the typical reorder day."
+        />
+        <Empty>No same-product repeat reorders recorded yet.</Empty>
+      </div>
+    );
   }
 
   const shown = organicOnly
@@ -14,7 +24,13 @@ export default function RefillsPage({ items }) {
     : items;
 
   return (
-    <section>
+    <div className="space-y-6">
+      <PageHeader
+        title="Refills & Repeat Timing"
+        purpose="Shows which products customers run out of and reorder on their own, and the exact day they typically come back."
+        action="Turn on 'Organic reorders only' to find products people manually reorder—those are your best Subscribe & Save candidates."
+      />
+      <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
           Products customers reorder over time. Ideal candidates for Subscribe &amp; Save or timed refill reminders.
@@ -100,6 +116,7 @@ export default function RefillsPage({ items }) {
           </table>
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
