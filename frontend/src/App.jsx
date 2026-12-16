@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Loader2, LogOut, Upload } from "lucide-react";
+import { AlertCircle, Loader2, LogOut, Upload, User } from "lucide-react";
 import { ENV_API_URL, loadAuthToken, saveAuthToken } from "./api/client";
 import AuthScreen from "./components/AuthScreen";
 import EmptyOnboarding from "./components/EmptyOnboarding";
+import AccountPage from "./pages/AccountPage";
 import BundlesPage from "./pages/BundlesPage";
 import CustomersPage from "./pages/CustomersPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -20,6 +21,7 @@ const TABS = [
   { id: "customers", label: "Customers & Promos" },
   { id: "exports", label: "Campaigns & Exports" },
   { id: "import", label: "Import Orders" },
+  { id: "account", label: "Account" },
 ];
 
 export default function App() {
@@ -251,6 +253,20 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setTab("account")}
+              title={authUser ? `Account settings (${authUser.email})` : "Account settings"}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                tab === "account"
+                  ? "border-pine bg-mint text-pine-dark"
+                  : "border-line bg-page text-ink hover:border-pine"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              Account
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 saveAuthToken("");
                 setAuthToken("");
@@ -263,7 +279,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-page px-3 py-1.5 text-xs font-semibold hover:border-pine"
             >
               <LogOut className="h-3.5 w-3.5" />
-              {authUser ? `${authUser.name || authUser.email} · Sign out` : "Sign out"}
+              Sign out
             </button>
           </div>
         </div>
@@ -302,13 +318,48 @@ export default function App() {
           </p>
         )}
 
-        {liveData && skus.length === 0 && (
+        {liveData && skus.length === 0 && tab !== "account" && (
           <EmptyOnboarding
             apiUrl={apiUrl}
             apiKey=""
             authToken={authToken}
             storeId={storeId}
             onStoreIngested={handleStoreIngested}
+          />
+        )}
+
+        {liveData && skus.length === 0 && tab === "account" && (
+          <AccountPage
+            apiUrl={apiUrl}
+            authToken={authToken}
+            authUser={authUser}
+            stores={liveData.stores || []}
+            activeStoreId={storeId}
+            onProfileUpdated={(nextToken, nextUser) => {
+              saveAuthToken(nextToken);
+              setAuthToken(nextToken);
+              setAuthUser(nextUser);
+            }}
+            onStoreRenamed={(oldId, newId) => {
+              if (storeId === oldId) setStoreId(newId);
+              setReloadKey((k) => k + 1);
+            }}
+            onStoreCreated={(newId) => {
+              setStoreId(newId);
+              setReloadKey((k) => k + 1);
+            }}
+            onStoreDeleted={(deletedId, remaining) => {
+              if (storeId === deletedId) setStoreId(remaining[0] || "");
+              setReloadKey((k) => k + 1);
+            }}
+            onAccountDeleted={() => {
+              saveAuthToken("");
+              setAuthToken("");
+              setAuthUser(null);
+              setLiveData(null);
+              setStoreId("");
+              setAuthNotice("Your account has been permanently deleted.");
+            }}
           />
         )}
 
@@ -410,6 +461,41 @@ export default function App() {
                 authToken={authToken}
                 storeId={storeId}
                 onStoreIngested={handleStoreIngested}
+              />
+            )}
+
+            {tab === "account" && (
+              <AccountPage
+                apiUrl={apiUrl}
+                authToken={authToken}
+                authUser={authUser}
+                stores={liveData.stores || []}
+                activeStoreId={storeId}
+                onProfileUpdated={(nextToken, nextUser) => {
+                  saveAuthToken(nextToken);
+                  setAuthToken(nextToken);
+                  setAuthUser(nextUser);
+                }}
+                onStoreRenamed={(oldId, newId) => {
+                  if (storeId === oldId) setStoreId(newId);
+                  setReloadKey((k) => k + 1);
+                }}
+                onStoreCreated={(newId) => {
+                  setStoreId(newId);
+                  setReloadKey((k) => k + 1);
+                }}
+                onStoreDeleted={(deletedId, remaining) => {
+                  if (storeId === deletedId) setStoreId(remaining[0] || "");
+                  setReloadKey((k) => k + 1);
+                }}
+                onAccountDeleted={() => {
+                  saveAuthToken("");
+                  setAuthToken("");
+                  setAuthUser(null);
+                  setLiveData(null);
+                  setStoreId("");
+                  setAuthNotice("Your account has been permanently deleted.");
+                }}
               />
             )}
           </>

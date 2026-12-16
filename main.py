@@ -65,7 +65,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -135,6 +135,20 @@ class ShareStoreBody(BaseModel):
 
 class CreateStoreBody(BaseModel):
     store_id: str = Field(min_length=1)
+
+
+class RenameStoreBody(BaseModel):
+    new_store_id: str = Field(min_length=1)
+
+
+class UpdateProfileBody(BaseModel):
+    name: str | None = None
+    current_password: str | None = None
+    new_password: str | None = None
+
+
+class DeleteAccountBody(BaseModel):
+    password: str = Field(min_length=1)
 
 
 @app.get("/health")
@@ -231,16 +245,117 @@ def login_user(body: LoginBody):
     }
 
 
+def _purge_store_data(store_id: str) -> None:
+    """Delete a Store node and all graph records belonging to it."""
+    driver.execute_query(
+        """
+        MATCH (n)
+        WHERE (n:Product OR n:Customer OR n:OrderLine OR n:Channel OR n:AttributionEvent)
+          AND (n.store_id = $store_id OR (n.store_id IS NULL AND $store_id = 'default'))
+        DETACH DELETE n
+        """,
+        store_id=store_id,
+    )
+    driver.execute_query("MATCH (s:Store {store_id: $store_id}) DETACH DELETE s", store_id=store_id)
+
+
 @app.get("/auth/me")
 def get_current_account(user: dict[str, Any] | None = Depends(get_optional_user)):
     """Return current authenticated user and accessible stores."""
     if not user:
         return {"authenticated": False, "user": None, "stores": []}
+    recs, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role",
+        email=user["sub"].lower(),
+    )
+    u = recs[0].data() if recs else {"email": user["sub"], "name": user.get("name", ""), "role": user.get("role", "merchant")}
     return {
         "authenticated": True,
-        "user": {"email": user["sub"], "name": user.get("name", ""), "role": user.get("role", "merchant")},
+        "user": u,
         "stores": _user_stores(user["sub"]),
     }
+
+
+@app.patch("/auth/me")
+def update_current_account(
+    body: UpdateProfileBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Update the signed-in user's display name and/or password."""
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    email = user["sub"].lower()
+    recs, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role, u.password_hash AS pw_hash",
+        email=email,
+    )
+    if not recs:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    current = recs[0].data()
+    next_name = current["name"]
+    if body.name is not None:
+        cleaned = body.name.strip()
+        if not cleaned:
+            raise HTTPException(status_code=400, detail="Display name cannot be empty.")
+        next_name = cleaned
+
+    next_pw_hash = current["pw_hash"]
+    if body.new_password is not None:
+        if not body.current_password or not verify_password(body.current_password, current["pw_hash"]):
+            raise HTTPException(status_code=401, detail="Current password is incorrect.")
+        if len(body.new_password) < 6:
+            raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+        next_pw_hash = hash_password(body.new_password)
+
+    driver.execute_query(
+        "MATCH (u:User {email: $email}) SET u.name = $name, u.password_hash = $pw_hash",
+        email=email,
+        name=next_name,
+        pw_hash=next_pw_hash,
+    )
+    token = create_access_token(email=email, role=current["role"], name=next_name)
+    return {
+        "access_token": token,
+        "user": {"email": email, "name": next_name, "role": current["role"]},
+        "stores": _user_stores(email),
+    }
+
+
+@app.post("/auth/delete-account")
+def delete_current_account(
+    body: DeleteAccountBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Permanently delete the signed-in user account and any stores owned exclusively by them."""
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    email = user["sub"].lower()
+    recs, _, _ = driver.execute_query(
+        "MATCH (u:User {email: $email}) RETURN u.password_hash AS pw_hash",
+        email=email,
+    )
+    if not recs or not verify_password(body.password, recs[0]["pw_hash"]):
+        raise HTTPException(status_code=401, detail="Password is incorrect.")
+
+    solo_recs, _, _ = driver.execute_query(
+        """
+        MATCH (u:User {email: $email})-[:CAN_ACCESS]->(s:Store)
+        OPTIONAL MATCH (other:User)-[:CAN_ACCESS]->(s)
+        WHERE other.email <> $email
+        WITH s, count(other) AS other_users
+        WHERE other_users = 0
+        RETURN s.store_id AS store_id
+        """,
+        email=email,
+    )
+    deleted_stores = []
+    for r in solo_recs:
+        sid = r["store_id"]
+        _purge_store_data(sid)
+        deleted_stores.append(sid)
+
+    driver.execute_query("MATCH (u:User {email: $email}) DETACH DELETE u", email=email)
+    return {"status": "deleted", "deleted_stores": deleted_stores}
 
 
 @app.post("/stores")
@@ -255,6 +370,62 @@ def create_store(
     current_user = user if isinstance(user, dict) else None
     ensure_store_access(driver, sid, current_user, allow_create=True)
     return {"status": "ok", "store_id": sid}
+
+
+@app.patch("/stores/{store_id}")
+def rename_store(
+    store_id: str,
+    body: RenameStoreBody,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Rename a store workspace and update all associated graph records."""
+    ensure_store_access(driver, store_id, user, allow_create=False)
+    new_id = body.new_store_id.strip()
+    if not new_id:
+        raise HTTPException(status_code=400, detail="New store name cannot be empty.")
+    if new_id == store_id:
+        return {"status": "ok", "old_store_id": store_id, "store_id": new_id}
+
+    conflict, _, _ = driver.execute_query(
+        "MATCH (s:Store {store_id: $new_id}) RETURN s.store_id AS store_id",
+        new_id=new_id,
+    )
+    if conflict:
+        raise HTTPException(status_code=409, detail=f"Store name '{new_id}' is already taken.")
+
+    driver.execute_query(
+        "MATCH (s:Store {store_id: $old_id}) SET s.store_id = $new_id",
+        old_id=store_id,
+        new_id=new_id,
+    )
+    driver.execute_query(
+        """
+        MATCH (n)
+        WHERE (n:Product OR n:Customer OR n:OrderLine OR n:Channel OR n:AttributionEvent)
+          AND (n.store_id = $old_id OR (n.store_id IS NULL AND $old_id = 'default'))
+        SET n.store_id = $new_id,
+            n.key = CASE
+                WHEN n.key IS NOT NULL AND n.key STARTS WITH ($old_id + ':')
+                THEN $new_id + substring(n.key, size($old_id))
+                ELSE n.key
+            END
+        """,
+        old_id=store_id,
+        new_id=new_id,
+    )
+    return {"status": "ok", "old_store_id": store_id, "store_id": new_id}
+
+
+@app.delete("/stores/{store_id}")
+def delete_store(
+    store_id: str,
+    user: dict[str, Any] | None = Depends(get_optional_user),
+):
+    """Permanently delete a store workspace and all its order/product/customer data."""
+    ensure_store_access(driver, store_id, user, allow_create=False)
+    _purge_store_data(store_id)
+    remaining = _user_stores(user["sub"]) if user else []
+    return {"status": "deleted", "deleted_store_id": store_id, "stores": remaining}
 
 
 @app.post("/stores/{store_id}/share")
