@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, ShoppingCart } from "lucide-react";
 import { openWithAuth } from "../api/client";
-import CsvImportCard from "../components/CsvImportCard";
+import PageHeader from "../components/PageHeader";
 import { money } from "../utils/format";
 
 export default function ExportsPage({
@@ -10,7 +10,6 @@ export default function ExportsPage({
   authToken,
   storeId,
   skus,
-  onStoreIngested,
   onRefresh,
 }) {
   const [gdsMsg, setGdsMsg] = useState("");
@@ -45,19 +44,17 @@ export default function ExportsPage({
   };
 
   return (
-    <div className="space-y-8">
-      <CsvImportCard
-        apiUrl={apiUrl}
-        apiKey={apiKey}
-        authToken={authToken}
-        storeId={storeId}
-        onStoreIngested={onStoreIngested}
+    <div className="space-y-6">
+      <PageHeader
+        title="Campaigns & Exports"
+        purpose="Turn your store insights into live revenue by downloading ready-to-upload lists for Klaviyo and Meta Ads, or embedding live upsells in your Shopify cart drawer."
+        action="Download a Klaviyo list or paste the Shopify cart widget into your theme."
       />
 
       <section className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-        <h2 className="text-base font-bold">One-click marketing &amp; audit exports</h2>
+        <h3 className="text-base font-bold">One-click marketing &amp; audit exports</h3>
         <p className="mt-1 text-sm text-muted">
-          Download ready-to-upload lists for Klaviyo and Meta Ads, or print an Executive Audit Report.
+          Export segmented customer lists, post-purchase email triggers, or a printable executive summary.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
@@ -124,7 +121,7 @@ export default function ExportsPage({
         />
 
         <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 className="text-base font-bold">Shopify Cart Drawer Upsell Widget</h2>
+          <h3 className="text-base font-bold">Shopify Cart Drawer Upsell Widget</h3>
           <p className="mt-1 text-sm text-muted">
             Paste this snippet into your Shopify theme's cart drawer template to show stock-safe upsells automatically.
           </p>
@@ -216,7 +213,7 @@ function CartUpsellSimulator({ skus, apiUrl, authToken, storeId }) {
     <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <ShoppingCart className="h-4 w-4 text-pine" />
-        <h2 className="text-base font-bold">Live cart upsell tester</h2>
+        <h3 className="text-base font-bold">Live cart upsell tester</h3>
       </div>
       <p className="mt-1 text-sm text-muted">
         Select up to 3 products in a cart to preview what the Shopify widget will recommend.

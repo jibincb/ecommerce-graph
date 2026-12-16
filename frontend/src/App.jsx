@@ -5,19 +5,21 @@ import AuthScreen from "./components/AuthScreen";
 import EmptyOnboarding from "./components/EmptyOnboarding";
 import BundlesPage from "./pages/BundlesPage";
 import CustomersPage from "./pages/CustomersPage";
+import DashboardPage from "./pages/DashboardPage";
 import ExportsPage from "./pages/ExportsPage";
-import OverviewPage from "./pages/OverviewPage";
+import ImportPage from "./pages/ImportPage";
 import ProductsPage from "./pages/ProductsPage";
 import RefillsPage from "./pages/RefillsPage";
 import { cleanUrl } from "./utils/format";
 
 const TABS = [
-  { id: "overview", label: "Overview" },
+  { id: "dashboard", label: "Dashboard" },
   { id: "products", label: "Products" },
   { id: "bundles", label: "Bundles" },
   { id: "refills", label: "Refills" },
   { id: "customers", label: "Customers & Promos" },
-  { id: "exports", label: "Data & Exports" },
+  { id: "exports", label: "Campaigns & Exports" },
+  { id: "import", label: "Import Orders" },
 ];
 
 export default function App() {
@@ -35,7 +37,7 @@ export default function App() {
   const [result, setResult] = useState({ key: null, error: "" });
   const [slowKey, setSlowKey] = useState(null);
 
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("dashboard");
   const [pickedSku, setPickedSku] = useState(null);
 
   const requestKey = `${apiUrl}|${storeId}|${sortBy}|${windowDays}|${authToken}|${reloadKey}`;
@@ -180,7 +182,7 @@ export default function App() {
   const handleStoreIngested = (newStoreId) => {
     setStoreId(newStoreId);
     setPickedSku(null);
-    setTab("overview");
+    setTab("dashboard");
     setReloadKey((k) => k + 1);
   };
 
@@ -198,7 +200,7 @@ export default function App() {
           setAuthToken(token);
           setAuthUser(user);
           setLiveData(null);
-          setTab("overview");
+          setTab("dashboard");
           if (stores?.length) setStoreId(stores[0]);
           setReloadKey((k) => k + 1);
         }}
@@ -224,7 +226,7 @@ export default function App() {
                   onChange={(e) => {
                     setStoreId(e.target.value);
                     setPickedSku(null);
-                    setTab("overview");
+                    setTab("dashboard");
                     setReloadKey((k) => k + 1);
                   }}
                   className="rounded-lg border border-line bg-page px-2.5 py-1.5 text-sm font-medium"
@@ -240,11 +242,11 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setTab("exports")}
+              onClick={() => setTab("import")}
               className="inline-flex items-center gap-1.5 rounded-lg bg-pine px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-pine-dark"
             >
               <Upload className="h-4 w-4" />
-              Upload orders
+              Import orders
             </button>
 
             <button
@@ -330,11 +332,12 @@ export default function App() {
               ))}
             </nav>
 
-            {tab === "overview" && (
-              <OverviewPage
-                topProduct={skus[0]}
+            {tab === "dashboard" && (
+              <DashboardPage
+                skus={skus}
                 opportunity={liveData.opportunity}
                 segments={liveData.segments}
+                discountImpact={liveData.discountImpact || []}
                 alerts={liveData.alerts || []}
                 apiUrl={apiUrl}
                 authToken={authToken}
@@ -396,8 +399,17 @@ export default function App() {
                 authToken={authToken}
                 storeId={storeId}
                 skus={skus}
-                onStoreIngested={handleStoreIngested}
                 onRefresh={() => setReloadKey((k) => k + 1)}
+              />
+            )}
+
+            {tab === "import" && (
+              <ImportPage
+                apiUrl={apiUrl}
+                apiKey=""
+                authToken={authToken}
+                storeId={storeId}
+                onStoreIngested={handleStoreIngested}
               />
             )}
           </>
