@@ -269,7 +269,7 @@ export default function CsvImportCard({
               : "Click to choose a .csv or .xlsx file, or drag and drop it here"}
           </span>
           <span className="mt-1 text-xs text-muted">
-            Supports custom column names, currency symbols ($18.00), and common date formats
+            Supports custom column names, currency symbols (₹499.00), and common date formats
           </span>
           <input
             type="file"
@@ -399,7 +399,7 @@ export default function CsvImportCard({
             onChange={(e) => setExcludeNonMerchandise(e.target.checked)}
             className="h-4 w-4 accent-pine"
           />
-          Exclude $0 freebies, gift cards &amp; shipping protection (recommended)
+          Exclude ₹0 freebies, gift cards &amp; shipping protection (recommended)
         </label>
 
         <div className="flex flex-wrap items-center gap-3">

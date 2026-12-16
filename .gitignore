@@ -5,3 +5,5 @@ __pycache__/
 .DS_Store
 frontend/node_modules/
 frontend/dist/
+store_insights_demo_narration.wav
+store_insights_demo.mp4

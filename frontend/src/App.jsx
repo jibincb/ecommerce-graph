@@ -213,7 +213,7 @@ export default function App() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
-            <h1 className="text-lg font-bold text-ink">Store Insights</h1>
+            <h1 className="text-lg font-bold text-ink">Blutrix Store Insights</h1>
             <p className="text-sm text-muted">What to sell first, next, and together</p>
           </div>
 
