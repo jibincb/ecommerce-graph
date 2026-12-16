@@ -141,7 +141,7 @@ export default function ExportsPage({
   if (!el || !res.recommendations?.length) return;
   el.innerHTML = '<h4>Complete your routine</h4>' + res.recommendations.map(r =>
     '<div style="display:flex;justify-content:space-between;padding:6px 0">' +
-    '<span>' + r.name + '</span><strong>$' + Number(r.price).toFixed(2) + '</strong></div>'
+    '<span>' + r.name + '</span><strong>₹' + Number(r.price).toFixed(2) + '</strong></div>'
   ).join('');
 })();
 </script>`}

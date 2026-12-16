@@ -5,7 +5,8 @@ export const CSV_TEMPLATE = [
   "ORD-1003,CUST-002,2026-01-15,SHP-01,Rosemary Scalp Shampoo,Haircare,22.00,6.60,1",
 ].join("\n");
 
-export const money = (value) => `$${Number(value || 0).toFixed(2)}`;
+export const money = (value) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const percent = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
 

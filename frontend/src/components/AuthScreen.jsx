@@ -78,7 +78,7 @@ export default function AuthScreen({
             <User className="h-3.5 w-3.5" />
             D2C Repeat-Revenue Analytics
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">Store Insights</h1>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">Blutrix Store Insights</h1>
           <p className="mt-1 text-sm text-muted">
             See what to sell first, next, and together from your store's order history.
           </p>

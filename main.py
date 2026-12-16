@@ -1262,21 +1262,21 @@ def export_audit_report(
     sku_rows = "".join(
         f"<tr><td>{esc(s['name'])} ({esc(s['sku'])})</td>"
         f"<td>{round(s['first_order_repeat_rate'] * 100)}% ({s.get('first_order_buyers', 0)} buyers · {esc(s.get('sample_confidence', 'low'))})</td>"
-        f"<td>${s['avg_first_buyer_ltv']:.2f}</td>"
-        f"<td>${s.get('smoothed_max_cpa_ltv', s['max_cpa_ltv']):.2f}</td></tr>"
+        f"<td>₹{s['avg_first_buyer_ltv']:,.2f}</td>"
+        f"<td>₹{s.get('smoothed_max_cpa_ltv', s['max_cpa_ltv']):,.2f}</td></tr>"
         for s in skus
     )
     bundle_rows = "".join(
         f"<tr><td>{esc(b['product_a'])} + {esc(b['product_b'])}</td>"
-        f"<td>${b['suggested_bundle_price']:.2f}</td>"
-        f"<td>${b['bundle_margin']:.2f}</td>"
+        f"<td>₹{b['suggested_bundle_price']:,.2f}</td>"
+        f"<td>₹{b['bundle_margin']:,.2f}</td>"
         f"<td>{b['same_cart_orders']}</td></tr>"
         for b in payload["missed_bundles"]
     )
     channel_rows = "".join(
         f"<tr><td>{esc(c['channel'])}</td><td>{c['customers']}</td>"
         f"<td>{round(c['vip_rate'] * 100)}%</td>"
-        f"<td>{c['avg_discount_pct']}%</td><td>${c['avg_ltv']:.2f}</td></tr>"
+        f"<td>{c['avg_discount_pct']}%</td><td>₹{c['avg_ltv']:,.2f}</td></tr>"
         for c in channels
     )
     cogs_note = (
@@ -1288,7 +1288,7 @@ def export_audit_report(
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Repeat Revenue &amp; Merchandising Audit — {esc(store_id)}</title>
+<title>Blutrix Store Insights — {esc(store_id)}</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #17211d; max-width: 900px; margin: 32px auto; padding: 0 20px; line-height: 1.5; }}
   h1 {{ margin-bottom: 4px; }} .muted {{ color: #5b6963; font-size: 14px; }}
@@ -1302,11 +1302,11 @@ def export_audit_report(
 </style>
 </head>
 <body>
-  <h1>Repeat Revenue &amp; Merchandising Audit: {esc(store_id)}</h1>
+  <h1>Blutrix Store Insights — Audit Report: {esc(store_id)}</h1>
   <p class="muted">Generated {esc(payload['generated_at'][:10])} · {summary.get('total_customers', 0)} customers analyzed</p>
   <div class="kpis">
-    <div class="card"><div>Est. Upside</div><div class="val">+${opportunity['total_opportunity']:.2f}</div></div>
-    <div class="card"><div>Avg Customer LTV</div><div class="val">${summary.get('avg_ltv', 0):.2f}</div></div>
+    <div class="card"><div>Est. Upside</div><div class="val">+₹{opportunity['total_opportunity']:,.2f}</div></div>
+    <div class="card"><div>Avg Customer Spend</div><div class="val">₹{summary.get('avg_ltv', 0):,.2f}</div></div>
     <div class="card"><div>VIP Repeat Buyers</div><div class="val">{summary.get('vip_repeat_count', 0)}</div></div>
     <div class="card"><div>High Churn Risk</div><div class="val">{summary.get('high_churn_count', 0)}</div></div>
   </div>
