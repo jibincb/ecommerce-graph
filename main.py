@@ -21,11 +21,15 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from neo4j import GraphDatabase
 from pydantic import BaseModel, Field
 
+from accounts_db import AccountsDB
 from auth import (
+    RateLimiter,
     create_access_token,
     ensure_store_access,
     get_optional_user,
     hash_password,
+    validate_auth_config,
+    verify_active_token,
     verify_password,
 )
 from graph_pipeline import (
@@ -38,36 +42,69 @@ from graph_pipeline import (
 load_dotenv()
 
 driver = None
+accounts_db: AccountsDB | None = None
+auth_rate_limiter = RateLimiter(
+    max_requests=int(os.environ.get("AUTH_RATE_LIMIT_MAX", "20")),
+    window_seconds=int(os.environ.get("AUTH_RATE_LIMIT_WINDOW_SEC", "60")),
+)
 
 STORE_FILTER_P = "(p.store_id = $store_id OR (p.store_id IS NULL AND $store_id = 'default'))"
 STORE_FILTER_A = "(a.store_id = $store_id OR (a.store_id IS NULL AND $store_id = 'default'))"
 STORE_FILTER_C = "(c.store_id = $store_id OR (c.store_id IS NULL AND $store_id = 'default'))"
 
 
+def _parse_cors_origins() -> list[str]:
+    raw = os.environ.get("CORS_ORIGINS", "").strip()
+    if not raw:
+        return ["*"]
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+    return origins or ["*"]
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global driver
+    global driver, accounts_db
+    validate_auth_config()
+    accounts_db = AccountsDB.from_env()
+    accounts_db.init_schema()
     driver = GraphDatabase.driver(
         os.environ["NEO4J_URI"],
         auth=(os.environ["NEO4J_USERNAME"], os.environ["NEO4J_PASSWORD"]),
     )
     ensure_store_indexes(driver)
+    if os.environ.get("AUTO_MIGRATE_NEO4J_ACCOUNTS", "true").strip().lower() not in {"0", "false", "no"}:
+        accounts_db.migrate_from_neo4j(driver)
     yield
     driver.close()
+    accounts_db.close()
 
 
 app = FastAPI(
-    title="D2C Gateway SKU & Bundle Intelligence API",
-    version="2.1.0",
+    title="Blutrix Store Insights API",
+    version="2.2.0",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_parse_cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 
 def resolve_store_id(
@@ -77,7 +114,7 @@ def resolve_store_id(
 ) -> str:
     raw = (store_id or x_store_id or "default").strip()
     target = raw or "default"
-    ensure_store_access(driver, target, user, allow_create=False)
+    ensure_store_access(accounts_db, target, user, allow_create=False)
     return target
 
 
@@ -154,39 +191,27 @@ class DeleteAccountBody(BaseModel):
 @app.get("/health")
 def health():
     driver.verify_connectivity()
-    return {"status": "ok"}
+    db_ok = accounts_db.ping() if accounts_db is not None else False
+    if not db_ok:
+        raise HTTPException(status_code=503, detail="Accounts database unavailable.")
+    return {"status": "ok", "neo4j": "ok", "accounts_db": accounts_db.backend}
 
 
 def _user_stores(email: str) -> list[str]:
-    recs, _, _ = driver.execute_query(
-        """
-        MATCH (:User {email: $email})-[:CAN_ACCESS]->(s:Store)
-        RETURN s.store_id AS store_id
-        ORDER BY store_id ASC
-        """,
-        email=email.lower(),
-    )
-    return [r["store_id"] for r in recs]
+    return accounts_db.get_user_stores(email)
 
 
 @app.post("/auth/register")
-def register_user(body: RegisterBody):
-    """Create a merchant or agency user account and claim an initial store."""
+def register_user(body: RegisterBody, request: Request):
+    """Create a merchant or agency user account in PostgreSQL/SQLite and claim an initial store."""
+    auth_rate_limiter.check(f"register:{_client_ip(request)}")
     email = body.email.strip().lower()
-    existing, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.email AS email",
-        email=email,
-    )
-    if existing:
+    if accounts_db.get_user(email):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
     requested_store = (body.store_id or "").strip()
     if requested_store:
-        owner_check, _, _ = driver.execute_query(
-            "MATCH (:User)-[:CAN_ACCESS]->(:Store {store_id: $store_id}) RETURN count(*) AS cnt",
-            store_id=requested_store,
-        )
-        if owner_check and owner_check[0]["cnt"] > 0:
+        if accounts_db.store_has_owner(requested_store):
             raise HTTPException(
                 status_code=409,
                 detail=f"Store '{requested_store}' is already claimed. Choose a different store name.",
@@ -198,26 +223,21 @@ def register_user(body: RegisterBody):
 
     pw_hash = hash_password(body.password)
     name = body.name.strip() or email.split("@")[0]
-    driver.execute_query(
-        """
-        CREATE (u:User {
-            email: $email,
-            name: $name,
-            role: $role,
-            password_hash: $pw_hash,
-            created_at: $created_at
-        })
-        """,
+    created = accounts_db.create_user(
         email=email,
         name=name,
         role=body.role,
-        pw_hash=pw_hash,
-        created_at=datetime.now(timezone.utc).isoformat(),
+        password_hash=pw_hash,
     )
+    accounts_db.create_store_for_user(store_id=sid, email=email, role="owner")
+    accounts_db.log_event(email, "register", sid)
 
-    ensure_store_access(driver, sid, {"sub": email, "role": body.role}, allow_create=True)
-
-    token = create_access_token(email=email, role=body.role, name=name)
+    token = create_access_token(
+        email=email,
+        role=body.role,
+        name=name,
+        token_version=created["token_version"],
+    )
     return {
         "access_token": token,
         "user": {"email": email, "name": name, "role": body.role},
@@ -226,18 +246,21 @@ def register_user(body: RegisterBody):
 
 
 @app.post("/auth/login")
-def login_user(body: LoginBody):
-    """Verify credentials and return a signed bearer token plus accessible stores."""
+def login_user(body: LoginBody, request: Request):
+    """Verify credentials against PostgreSQL/SQLite and return a signed bearer token."""
+    auth_rate_limiter.check(f"login:{_client_ip(request)}")
     email = body.email.strip().lower()
-    recs, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role, u.password_hash AS pw_hash",
-        email=email,
-    )
-    if not recs or not verify_password(body.password, recs[0]["pw_hash"]):
+    u = accounts_db.get_user(email)
+    if not u or not verify_password(body.password, u["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
-    u = recs[0].data()
-    token = create_access_token(email=u["email"], role=u["role"], name=u["name"])
+    accounts_db.log_event(email, "login")
+    token = create_access_token(
+        email=u["email"],
+        role=u["role"],
+        name=u["name"],
+        token_version=u["token_version"],
+    )
     return {
         "access_token": token,
         "user": {"email": u["email"], "name": u["name"], "role": u["role"]},
@@ -245,8 +268,8 @@ def login_user(body: LoginBody):
     }
 
 
-def _purge_store_data(store_id: str) -> None:
-    """Delete a Store node and all graph records belonging to it."""
+def _purge_store_graph_data(store_id: str) -> None:
+    """Delete all Neo4j analytics nodes belonging to a store."""
     driver.execute_query(
         """
         MATCH (n)
@@ -264,15 +287,11 @@ def get_current_account(user: dict[str, Any] | None = Depends(get_optional_user)
     """Return current authenticated user and accessible stores."""
     if not user:
         return {"authenticated": False, "user": None, "stores": []}
-    recs, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role",
-        email=user["sub"].lower(),
-    )
-    u = recs[0].data() if recs else {"email": user["sub"], "name": user.get("name", ""), "role": user.get("role", "merchant")}
+    rec = verify_active_token(accounts_db, user)
     return {
         "authenticated": True,
-        "user": u,
-        "stores": _user_stores(user["sub"]),
+        "user": {"email": rec["email"], "name": rec["name"], "role": rec["role"]},
+        "stores": _user_stores(rec["email"]),
     }
 
 
@@ -284,39 +303,42 @@ def update_current_account(
     """Update the signed-in user's display name and/or password."""
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required.")
-    email = user["sub"].lower()
-    recs, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.email AS email, u.name AS name, u.role AS role, u.password_hash AS pw_hash",
-        email=email,
-    )
-    if not recs:
-        raise HTTPException(status_code=404, detail="Account not found.")
-    current = recs[0].data()
-    next_name = current["name"]
+    current = verify_active_token(accounts_db, user)
+    email = current["email"]
+
+    next_name = None
     if body.name is not None:
         cleaned = body.name.strip()
         if not cleaned:
             raise HTTPException(status_code=400, detail="Display name cannot be empty.")
         next_name = cleaned
 
-    next_pw_hash = current["pw_hash"]
+    next_pw_hash = None
+    bump_tv = False
     if body.new_password is not None:
-        if not body.current_password or not verify_password(body.current_password, current["pw_hash"]):
+        if not body.current_password or not verify_password(body.current_password, current["password_hash"]):
             raise HTTPException(status_code=401, detail="Current password is incorrect.")
         if len(body.new_password) < 6:
             raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
         next_pw_hash = hash_password(body.new_password)
+        bump_tv = True
 
-    driver.execute_query(
-        "MATCH (u:User {email: $email}) SET u.name = $name, u.password_hash = $pw_hash",
+    updated = accounts_db.update_user(
         email=email,
         name=next_name,
-        pw_hash=next_pw_hash,
+        password_hash=next_pw_hash,
+        bump_token_version=bump_tv,
     )
-    token = create_access_token(email=email, role=current["role"], name=next_name)
+    accounts_db.log_event(email, "change_password" if bump_tv else "update_profile")
+    token = create_access_token(
+        email=email,
+        role=updated["role"],
+        name=updated["name"],
+        token_version=updated["token_version"],
+    )
     return {
         "access_token": token,
-        "user": {"email": email, "name": next_name, "role": current["role"]},
+        "user": {"email": email, "name": updated["name"], "role": updated["role"]},
         "stores": _user_stores(email),
     }
 
@@ -329,33 +351,19 @@ def delete_current_account(
     """Permanently delete the signed-in user account and any stores owned exclusively by them."""
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required.")
-    email = user["sub"].lower()
-    recs, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.password_hash AS pw_hash",
-        email=email,
-    )
-    if not recs or not verify_password(body.password, recs[0]["pw_hash"]):
+    current = verify_active_token(accounts_db, user)
+    email = current["email"]
+    if not verify_password(body.password, current["password_hash"]):
         raise HTTPException(status_code=401, detail="Password is incorrect.")
 
-    solo_recs, _, _ = driver.execute_query(
-        """
-        MATCH (u:User {email: $email})-[:CAN_ACCESS]->(s:Store)
-        OPTIONAL MATCH (other:User)-[:CAN_ACCESS]->(s)
-        WHERE other.email <> $email
-        WITH s, count(other) AS other_users
-        WHERE other_users = 0
-        RETURN s.store_id AS store_id
-        """,
-        email=email,
-    )
-    deleted_stores = []
-    for r in solo_recs:
-        sid = r["store_id"]
-        _purge_store_data(sid)
-        deleted_stores.append(sid)
+    solo_stores = accounts_db.get_solo_owned_stores(email)
+    for sid in solo_stores:
+        _purge_store_graph_data(sid)
+        accounts_db.delete_store(sid)
 
-    driver.execute_query("MATCH (u:User {email: $email}) DETACH DELETE u", email=email)
-    return {"status": "deleted", "deleted_stores": deleted_stores}
+    accounts_db.delete_user(email)
+    accounts_db.log_event(email, "delete_account", ",".join(solo_stores) or None)
+    return {"status": "deleted", "deleted_stores": solo_stores}
 
 
 @app.post("/stores")
@@ -368,7 +376,9 @@ def create_store(
     if not sid:
         raise HTTPException(status_code=400, detail="Store name cannot be empty.")
     current_user = user if isinstance(user, dict) else None
-    ensure_store_access(driver, sid, current_user, allow_create=True)
+    ensure_store_access(accounts_db, sid, current_user, allow_create=True)
+    if current_user:
+        accounts_db.log_event(current_user["sub"], "create_store", sid)
     return {"status": "ok", "store_id": sid}
 
 
@@ -378,21 +388,18 @@ def rename_store(
     body: RenameStoreBody,
     user: dict[str, Any] | None = Depends(get_optional_user),
 ):
-    """Rename a store workspace and update all associated graph records."""
-    ensure_store_access(driver, store_id, user, allow_create=False)
+    """Rename a store workspace in PostgreSQL/SQLite and update all Neo4j analytics nodes."""
+    ensure_store_access(accounts_db, store_id, user, allow_create=False)
     new_id = body.new_store_id.strip()
     if not new_id:
         raise HTTPException(status_code=400, detail="New store name cannot be empty.")
     if new_id == store_id:
         return {"status": "ok", "old_store_id": store_id, "store_id": new_id}
 
-    conflict, _, _ = driver.execute_query(
-        "MATCH (s:Store {store_id: $new_id}) RETURN s.store_id AS store_id",
-        new_id=new_id,
-    )
-    if conflict:
+    if accounts_db.store_exists(new_id):
         raise HTTPException(status_code=409, detail=f"Store name '{new_id}' is already taken.")
 
+    accounts_db.rename_store(store_id, new_id)
     driver.execute_query(
         "MATCH (s:Store {store_id: $old_id}) SET s.store_id = $new_id",
         old_id=store_id,
@@ -413,6 +420,8 @@ def rename_store(
         old_id=store_id,
         new_id=new_id,
     )
+    if user:
+        accounts_db.log_event(user["sub"], "rename_store", f"{store_id} -> {new_id}")
     return {"status": "ok", "old_store_id": store_id, "store_id": new_id}
 
 
@@ -422,8 +431,11 @@ def delete_store(
     user: dict[str, Any] | None = Depends(get_optional_user),
 ):
     """Permanently delete a store workspace and all its order/product/customer data."""
-    ensure_store_access(driver, store_id, user, allow_create=False)
-    _purge_store_data(store_id)
+    ensure_store_access(accounts_db, store_id, user, allow_create=False)
+    _purge_store_graph_data(store_id)
+    accounts_db.delete_store(store_id)
+    if user:
+        accounts_db.log_event(user["sub"], "delete_store", store_id)
     remaining = _user_stores(user["sub"]) if user else []
     return {"status": "deleted", "deleted_store_id": store_id, "stores": remaining}
 
@@ -435,42 +447,40 @@ def share_store(
     user: dict[str, Any] | None = Depends(get_optional_user),
 ):
     """Grant another registered user access to a store."""
-    ensure_store_access(driver, store_id, user, allow_create=False)
+    ensure_store_access(accounts_db, store_id, user, allow_create=False)
     target_email = body.email.strip().lower()
-    target_recs, _, _ = driver.execute_query(
-        "MATCH (u:User {email: $email}) RETURN u.email AS email",
-        email=target_email,
-    )
-    if not target_recs:
+    if not accounts_db.get_user(target_email):
         raise HTTPException(status_code=404, detail=f"User '{target_email}' not found.")
-    driver.execute_query(
-        """
-        MATCH (u:User {email: $email})
-        MERGE (s:Store {store_id: $store_id})
-        MERGE (u)-[r:CAN_ACCESS]->(s)
-        SET r.role = $role
-        """,
-        email=target_email,
-        store_id=store_id,
-        role=body.role,
-    )
+    accounts_db.share_store(store_id=store_id, email=target_email, role=body.role)
+    if user:
+        accounts_db.log_event(user["sub"], "share_store", f"{store_id}:{target_email}:{body.role}")
     return {"status": "ok", "store_id": store_id, "shared_with": target_email, "role": body.role}
 
 
 @app.get("/stores")
 def list_stores(user: dict[str, Any] | None = Depends(get_optional_user)):
-    """List stores accessible to the current user (or all stores in open dev mode)."""
-    if user and user.get("role") != "admin":
-        query = """
-        MATCH (:User {email: $email})-[:CAN_ACCESS]->(s:Store)
-        OPTIONAL MATCH (p:Product)
-        WHERE coalesce(p.store_id, 'default') = s.store_id
-        OPTIONAL MATCH (c:Customer)
-        WHERE coalesce(c.store_id, 'default') = s.store_id
-        RETURN s.store_id AS store_id, count(DISTINCT p) AS products, count(DISTINCT c) AS customers
-        ORDER BY store_id ASC
-        """
-        records, _, _ = driver.execute_query(query, email=user["sub"])
+    """List stores accessible to the current user enriched with Neo4j product/customer counts."""
+    if user:
+        verify_active_token(accounts_db, user)
+        store_ids = (
+            accounts_db.get_all_stores()
+            if user.get("role") == "admin"
+            else accounts_db.get_user_stores(user["sub"])
+        )
+        if not store_ids:
+            return []
+        records, _, _ = driver.execute_query(
+            """
+            UNWIND $store_ids AS sid
+            OPTIONAL MATCH (p:Product)
+            WHERE coalesce(p.store_id, 'default') = sid
+            OPTIONAL MATCH (c:Customer)
+            WHERE coalesce(c.store_id, 'default') = sid
+            RETURN sid AS store_id, count(DISTINCT p) AS products, count(DISTINCT c) AS customers
+            ORDER BY store_id ASC
+            """,
+            store_ids=store_ids,
+        )
         return [r.data() for r in records]
 
     query = """
@@ -1717,7 +1727,7 @@ async def ingest_orders_csv(
         target_store = fallback_store
 
     current_user = user if isinstance(user, dict) else None
-    ensure_store_access(driver, target_store, current_user, allow_create=True)
+    ensure_store_access(accounts_db, target_store, current_user, allow_create=True)
 
     try:
         rows, parse_stats = parse_orders_csv_text(
@@ -1772,7 +1782,7 @@ def record_attribution_event(
     """Record an impression, click, or conversion attributed to a merchandising insight."""
     target_store = body.store_id.strip() or "default"
     current_user = user if isinstance(user, dict) else None
-    ensure_store_access(driver, target_store, current_user, allow_create=True)
+    ensure_store_access(accounts_db, target_store, current_user, allow_create=True)
     event_id = str(uuid.uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
     query = """
