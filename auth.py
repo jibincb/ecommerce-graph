@@ -1,4 +1,4 @@
-"""Stateless HMAC token auth, scrypt password hashing, and Neo4j store ACL helpers."""
+"""Stateless HMAC token auth, scrypt password hashing, rate limiting, and SQL store ACL helpers."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import hmac
 import json
 import os
 import secrets
+import threading
 import time
+from collections import defaultdict, deque
 from typing import Any
 
 from fastapi import Header, HTTPException
@@ -17,10 +19,29 @@ from fastapi import Header, HTTPException
 _PROCESS_FALLBACK_SECRET = secrets.token_hex(32)
 
 
+def is_production() -> bool:
+    env = os.environ.get("ENVIRONMENT", "").strip().lower()
+    render = os.environ.get("RENDER", "").strip().lower()
+    return env in {"prod", "production"} or render in {"1", "true", "yes"}
+
+
+def validate_auth_config() -> None:
+    """Fail fast on startup in production if AUTH_SECRET is missing or too short."""
+    if not is_production():
+        return
+    raw = os.environ.get("AUTH_SECRET", "").strip()
+    if len(raw) < 32:
+        raise RuntimeError(
+            "AUTH_SECRET must be set to at least 32 characters in production environments."
+        )
+
+
 def _get_secret() -> bytes:
     raw = os.environ.get("AUTH_SECRET", "").strip()
     if raw:
         return raw.encode("utf-8")
+    if is_production():
+        raise RuntimeError("AUTH_SECRET is required in production.")
     seed = f"{os.environ.get('NEO4J_URI', '')}|{os.environ.get('NEO4J_PASSWORD', '')}"
     if seed != "|":
         return hashlib.sha256(seed.encode("utf-8")).digest()
@@ -73,12 +94,14 @@ def create_access_token(
     email: str,
     role: str = "merchant",
     name: str = "",
+    token_version: int = 1,
     expires_seconds: int = 60 * 60 * 72,
 ) -> str:
     payload = {
         "sub": email.lower(),
         "role": role,
         "name": name,
+        "tv": int(token_version),
         "exp": int(time.time()) + expires_seconds,
     }
     body = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
@@ -121,55 +144,71 @@ def get_optional_user(authorization: str | None = Header(default=None)) -> dict[
     return decode_access_token(parts[1].strip())
 
 
+def verify_active_token(accounts_db: Any, user: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Confirm the signed-in user still exists and their token_version hasn't been revoked."""
+    if user is None:
+        return None
+    record = accounts_db.get_user(user["sub"])
+    if not record:
+        raise HTTPException(status_code=401, detail="Account no longer exists. Please sign in again.")
+    token_tv = int(user.get("tv", 1))
+    if int(record["token_version"]) != token_tv:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return record
+
+
 def ensure_store_access(
-    driver: Any,
+    accounts_db: Any,
     store_id: str,
     user: dict[str, Any] | None,
     allow_create: bool = False,
 ) -> None:
-    """Enforce store-level access when a user is signed in (or AUTH_REQUIRED=true)."""
+    """Enforce store-level access against PostgreSQL/SQLite when a user is signed in."""
     if user is None:
         if auth_is_required():
             raise HTTPException(status_code=401, detail="Authentication required.")
         return
 
+    verify_active_token(accounts_db, user)
+
     if user.get("role") == "admin":
+        if allow_create and not accounts_db.store_exists(store_id):
+            accounts_db.create_store_for_user(store_id=store_id, email=user["sub"], role="owner")
         return
 
-    email = user["sub"]
-    records, _, _ = driver.execute_query(
-        """
-        OPTIONAL MATCH (s:Store {store_id: $store_id})
-        OPTIONAL MATCH (:User {email: $email})-[r:CAN_ACCESS]->(s)
-        OPTIONAL MATCH (any_user:User)-[:CAN_ACCESS]->(s)
-        RETURN s IS NOT NULL AS store_exists,
-               r IS NOT NULL AS has_access,
-               count(any_user) > 0 AS has_owner
-        """,
-        store_id=store_id,
-        email=email,
-    )
-    rec = (
-        records[0].data()
-        if records
-        else {"store_exists": False, "has_access": False, "has_owner": False}
-    )
-    if rec.get("has_access"):
+    email = user["sub"].lower()
+    if accounts_db.user_has_store_access(email, store_id):
         return
 
-    if allow_create and (not rec.get("store_exists") or not rec.get("has_owner")):
-        driver.execute_query(
-            """
-            MATCH (u:User {email: $email})
-            MERGE (s:Store {store_id: $store_id})
-            MERGE (u)-[:CAN_ACCESS {role: 'owner'}]->(s)
-            """,
-            email=email,
-            store_id=store_id,
-        )
+    if allow_create and (not accounts_db.store_exists(store_id) or not accounts_db.store_has_owner(store_id)):
+        accounts_db.create_store_for_user(store_id=store_id, email=email, role="owner")
         return
 
     raise HTTPException(
         status_code=403,
         detail=f"You do not have permission to access store '{store_id}'.",
     )
+
+
+class RateLimiter:
+    """Simple thread-safe sliding-window rate limiter for auth endpoints."""
+
+    def __init__(self, max_requests: int = 15, window_seconds: int = 60):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def check(self, key: str) -> None:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            q = self._hits[key]
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= self.max_requests:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Too many attempts. Please wait a minute and try again.",
+                )
+            q.append(now)

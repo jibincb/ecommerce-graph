@@ -168,12 +168,28 @@ class TestGraphPipeline(unittest.TestCase):
 
 class TestApiEndpoints(unittest.TestCase):
     def setUp(self):
+        import os
+        import tempfile
+        import auth
+        from accounts_db import AccountsDB
+
         self.orig_driver = main.driver
+        self.orig_accounts_db = main.accounts_db
         self.mock_driver = MagicMock()
         main.driver = self.mock_driver
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self.accounts_db = AccountsDB(sqlite_path=os.path.join(self._tmp_dir.name, "test_accounts.db"))
+        self.accounts_db.init_schema()
+        self.accounts_db.create_user(
+            "founder@brand.com", "Founder", "merchant", auth.hash_password("strong-pass-123")
+        )
+        main.accounts_db = self.accounts_db
 
     def tearDown(self):
         main.driver = self.orig_driver
+        main.accounts_db = self.orig_accounts_db
+        self.accounts_db.close()
+        self._tmp_dir.cleanup()
 
     def test_api_key_verification(self):
         import os
@@ -455,22 +471,16 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 401)
 
         # Store ACL blocks unauthorized merchant when store already has an owner
-        self.mock_driver.execute_query.return_value = (
-            [FakeRecord({"store_exists": True, "has_access": False, "has_owner": True})],
-            None,
-            None,
-        )
+        self.accounts_db.create_user("other@brand.com", "Other", "merchant", pw_hash)
+        self.accounts_db.create_store_for_user("other-brand", "other@brand.com", "owner")
         with self.assertRaises(HTTPException) as ctx2:
-            auth.ensure_store_access(self.mock_driver, "other-brand", decoded, allow_create=False)
+            auth.ensure_store_access(self.accounts_db, "other-brand", decoded, allow_create=False)
         self.assertEqual(ctx2.exception.status_code, 403)
 
         # Unowned seeded store can be claimed when allow_create=True
-        self.mock_driver.execute_query.return_value = (
-            [FakeRecord({"store_exists": True, "has_access": False, "has_owner": False})],
-            None,
-            None,
-        )
-        auth.ensure_store_access(self.mock_driver, "default", decoded, allow_create=True)
+        self.accounts_db.create_store_for_user("default", None)
+        auth.ensure_store_access(self.accounts_db, "default", decoded, allow_create=True)
+        self.assertTrue(self.accounts_db.user_has_store_access("founder@brand.com", "default"))
 
         # Default AUTH_REQUIRED is true; explicit false disables it
         orig = os.environ.get("AUTH_REQUIRED")
