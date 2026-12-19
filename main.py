@@ -21,6 +21,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from neo4j import GraphDatabase
 from pydantic import BaseModel, Field
 
+from urllib.parse import urlencode
+
 from accounts_db import AccountsDB
 from auth import (
     RateLimiter,
@@ -28,10 +30,12 @@ from auth import (
     ensure_store_access,
     get_optional_user,
     hash_password,
+    is_production,
     validate_auth_config,
     verify_active_token,
     verify_password,
 )
+from email_service import send_password_reset_email
 from graph_pipeline import (
     ensure_store_indexes,
     ingest_store_orders,
@@ -188,6 +192,15 @@ class DeleteAccountBody(BaseModel):
     password: str = Field(min_length=1)
 
 
+class ForgotPasswordBody(BaseModel):
+    email: str = Field(min_length=3)
+
+
+class ResetPasswordBody(BaseModel):
+    token: str = Field(min_length=8)
+    new_password: str = Field(min_length=6)
+
+
 @app.get("/health")
 def health():
     driver.verify_connectivity()
@@ -265,6 +278,78 @@ def login_user(body: LoginBody, request: Request):
         "access_token": token,
         "user": {"email": u["email"], "name": u["name"], "role": u["role"]},
         "stores": _user_stores(u["email"]),
+    }
+
+
+def _build_reset_url(request: Request, raw_token: str) -> str | None:
+    base = os.environ.get("FRONTEND_URL", "").strip().rstrip("/")
+    if not base:
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        if origin.startswith(("http://", "https://")):
+            base = origin
+    if not base:
+        return None
+    return f"{base}/?{urlencode({'reset_token': raw_token})}"
+
+
+@app.post("/auth/forgot-password")
+def forgot_password(body: ForgotPasswordBody, request: Request):
+    """Generate a single-use password reset token and email a reset link if the account exists."""
+    ip = _client_ip(request)
+    email = body.email.strip().lower()
+    auth_rate_limiter.check(f"forgot:{ip}")
+    auth_rate_limiter.check(f"forgot_email:{email}")
+
+    generic_msg = "If an account exists for that email, we've sent a password reset link."
+    user = accounts_db.get_user(email)
+    if not user:
+        return {"status": "ok", "message": generic_msg}
+
+    ttl_minutes = int(os.environ.get("PASSWORD_RESET_TTL_MIN", "30"))
+    raw_token = accounts_db.create_password_reset_token(email, ttl_minutes=ttl_minutes)
+    reset_url = _build_reset_url(request, raw_token)
+    delivery = send_password_reset_email(
+        to_email=email,
+        reset_token=raw_token,
+        reset_url=reset_url,
+        ttl_minutes=ttl_minutes,
+    )
+    accounts_db.log_event(email, "request_password_reset", str(delivery.get("provider", "console")))
+
+    resp: dict[str, Any] = {"status": "ok", "message": generic_msg}
+    if not is_production() and not delivery.get("sent"):
+        resp["dev_reset_token"] = raw_token
+    return resp
+
+
+@app.post("/auth/reset-password")
+def reset_password(body: ResetPasswordBody, request: Request):
+    """Verify a single-use reset token, update the password, and revoke older sessions."""
+    auth_rate_limiter.check(f"reset:{_client_ip(request)}")
+    if len(body.new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+
+    email = accounts_db.verify_password_reset_token(body.token)
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="This reset link or code is invalid or has expired. Please request a new one.",
+        )
+
+    new_hash = hash_password(body.new_password)
+    updated = accounts_db.update_user(
+        email=email,
+        password_hash=new_hash,
+        bump_token_version=True,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Account not found.")
+
+    accounts_db.mark_password_reset_token_used(body.token)
+    accounts_db.log_event(email, "reset_password")
+    return {
+        "status": "ok",
+        "message": "Your password has been updated. Sign in with your new password.",
     }
 
 

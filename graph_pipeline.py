@@ -62,10 +62,17 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "name",
         "order number",
         "order_number",
+        "order no",
+        "order #",
         "invoiceno",
         "invoice_no",
+        "invoice no",
         "invoice",
         "transaction_id",
+        "transaction id",
+        "receipt no",
+        "bill no",
+        "id",
     ),
     "customer_id": (
         "customer_id",
@@ -74,21 +81,38 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "email",
         "customer email",
         "customer_email",
+        "billing email",
+        "buyer email",
         "buyer_id",
         "user_id",
         "client_id",
+        "customer phone",
+        "billing phone",
+        "phone",
+        "mobile",
+        "customer name",
+        "billing name",
     ),
     "order_date": (
         "order_date",
         "order date",
         "created at",
         "created_at",
+        "paid at",
+        "paid_at",
         "invoicedate",
         "invoice_date",
+        "invoice date",
         "date",
         "purchase_date",
+        "purchase date",
         "purchased_at",
-        "paid at",
+        "order created",
+        "order created at",
+        "completed date",
+        "sale date",
+        "order timestamp",
+        "timestamp",
     ),
     "sku": (
         "sku",
@@ -96,43 +120,68 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "lineitem_sku",
         "variant sku",
         "product_sku",
+        "product sku",
+        "item_sku",
+        "item sku",
         "stockcode",
         "stock_code",
-        "item_sku",
+        "stock code",
         "product_id",
+        "product id",
+        "item code",
+        "product code",
+        "merchant sku",
+        "barcode",
     ),
     "product_name": (
         "product_name",
         "product name",
         "lineitem name",
         "lineitem_name",
-        "description",
+        "lineitem title",
         "item_name",
+        "item name",
+        "item title",
+        "product title",
+        "sku name",
+        "description",
         "title",
         "product",
     ),
     "category": (
         "category",
         "product_category",
+        "product category",
         "product type",
         "product_type",
-        "type",
         "vendor",
+        "brand",
+        "collection",
+        "type",
         "department",
     ),
     "price": (
         "price",
+        "lineitem price",
+        "lineitem_price",
         "product_price",
         "product price",
         "discounted_price",
         "discounted price",
-        "lineitem price",
-        "lineitem_price",
         "unitprice",
         "unit_price",
+        "unit price",
         "item_price",
+        "item price",
+        "item cost",
         "sale_price",
+        "sale price",
         "selling_price",
+        "selling price",
+        "unit selling price",
+        "net price",
+        "mrp",
+        "rate",
         "amount",
     ),
     "unit_cost": (
@@ -140,64 +189,107 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "unit cost",
         "cost",
         "cogs",
+        "unit cogs",
         "cost_per_item",
+        "cost per item",
+        "cost price",
+        "landing cost",
+        "purchase price",
     ),
     "profit": (
         "profit",
         "net_profit",
+        "net profit",
         "margin_amount",
+        "margin amount",
     ),
     "qty": (
         "qty",
         "quantity",
         "lineitem quantity",
         "lineitem_quantity",
+        "lineitem qty",
+        "item quantity",
+        "order quantity",
+        "ordered qty",
+        "sold qty",
         "units",
         "count",
     ),
     "status": (
         "financial status",
         "financial_status",
-        "status",
+        "order status",
         "order_status",
+        "status",
+        "payment status",
     ),
     "cancelled_at": (
         "cancelled at",
         "cancelled_at",
         "canceled_at",
+        "canceled at",
     ),
     "is_returned": (
         "is_returned",
         "returned",
         "return_flag",
+        "return flag",
     ),
     "traffic_source": (
         "traffic_source",
+        "traffic source",
         "utm_source",
+        "utm source",
         "acquisition_channel",
+        "acquisition channel",
+        "marketing channel",
+        "sales channel",
+        "referring site",
+        "source name",
         "channel",
         "source",
     ),
     "discount_percent": (
         "discount_percent",
+        "discount percent",
         "discount_pct",
-        "discount",
+        "discount pct",
+        "discount %",
         "promo_discount",
+        "promo discount",
+        "discount",
+    ),
+    "discount_amount": (
+        "discount amount",
+        "discount_amount",
+        "lineitem discount",
+        "lineitem_discount",
+        "total discount",
+        "coupon amount",
+        "promo amount",
     ),
     "rating": (
         "rating",
         "review_rating",
+        "review rating",
         "stars",
     ),
     "inventory_qty": (
         "inventory_qty",
+        "inventory qty",
         "inventory",
         "stock",
         "stock_on_hand",
+        "stock on hand",
         "qty_available",
+        "qty available",
     ),
     "customer_country": (
         "customer_country",
+        "customer country",
+        "shipping country",
+        "billing country",
         "country",
         "region",
     ),
@@ -221,6 +313,23 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
         "lineitem_properties",
     ),
 }
+
+# Ordered fuzzy keyword hints for messy custom merchant spreadsheets
+FUZZY_HEADER_RULES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("order_id", ("order id", "order no", "order num", "invoice no", "invoice id", "receipt"), ("date", "status", "total", "qty", "tag", "type")),
+    ("customer_id", ("email", "customer id", "buyer id", "client id", "phone", "mobile"), ("shipping", "store", "support")),
+    ("order_date", ("order date", "created at", "paid at", "invoice date", "purchase date", "sale date", "timestamp"), ("cancel", "refund", "birth", "updated")),
+    ("sku", ("sku", "stock code", "product code", "item code", "article code", "barcode"), ("name", "title")),
+    ("product_name", ("product name", "lineitem name", "item name", "product title", "item title", "description"), ("category", "code", "id")),
+    ("price", ("unit price", "lineitem price", "sale price", "selling price", "item price", "product price", "mrp", "price"), ("compare", "cost", "total", "tax", "shipping", "discount")),
+    ("qty", ("quantity", "qty", "units"), ("inventory", "stock", "available", "refund")),
+    ("unit_cost", ("unit cost", "cogs", "cost per", "cost price", "landing cost"), ("shipping", "item cost")),
+    ("category", ("category", "product type", "vendor", "department", "collection"), ()),
+    ("traffic_source", ("utm", "traffic", "channel", "referring", "acquisition"), ()),
+    ("discount_amount", ("discount amount", "total discount", "coupon amount"), ("%", "pct", "percent")),
+    ("discount_percent", ("discount %", "discount pct", "discount percent", "promo %"), ("amount",)),
+    ("customer_country", ("country",), ("code",)),
+)
 
 
 def _detect_non_merchandise_reason(
@@ -259,20 +368,38 @@ def _detect_subscription_row(
 
 
 def _normalize_header(name: str) -> str:
-    return re.sub(r"[\s_\-]+", " ", name.strip().lower().lstrip("\ufeff")).strip()
+    cleaned = re.sub(r"\([^)]*\)", " ", name.strip().lower().lstrip("\ufeff"))
+    return re.sub(r"[\s_\-\./#]+", " ", cleaned).strip()
+
+
+def detect_csv_platform(fieldnames: list[str]) -> str:
+    """Identify the likely e-commerce export platform from CSV headers."""
+    norms = {_normalize_header(col) for col in fieldnames if col and col.strip()}
+    shopify_signals = {"lineitem name", "lineitem price", "lineitem quantity", "lineitem sku", "financial status"}
+    if len(norms & shopify_signals) >= 2:
+        return "shopify"
+    woo_signals = {"billing email", "item name", "order number", "item cost", "order status"}
+    if len(norms & woo_signals) >= 2:
+        return "woocommerce"
+    kaggle_signals = {"invoiceno", "stockcode", "invoicedate", "unitprice", "customerid"}
+    if len(norms & kaggle_signals) >= 3:
+        return "kaggle_retail"
+    return "custom"
 
 
 def infer_column_mapping(
     fieldnames: list[str],
     explicit_mapping: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """Resolve canonical field -> CSV header name using explicit mapping and common aliases."""
+    """Resolve canonical field -> CSV header name using explicit mapping, aliases, and fuzzy fallback."""
     normalized_to_actual: dict[str, str] = {}
     for col in fieldnames:
         if col and col.strip():
             normalized_to_actual[_normalize_header(col)] = col
 
     mapping: dict[str, str] = {}
+    used_cols: set[str] = set()
+
     if explicit_mapping:
         for canonical, target_col in explicit_mapping.items():
             if not target_col:
@@ -280,16 +407,34 @@ def infer_column_mapping(
             norm = _normalize_header(target_col)
             if target_col in fieldnames:
                 mapping[canonical] = target_col
+                used_cols.add(target_col)
             elif norm in normalized_to_actual:
                 mapping[canonical] = normalized_to_actual[norm]
+                used_cols.add(normalized_to_actual[norm])
 
     for canonical, aliases in COLUMN_ALIASES.items():
         if canonical in mapping:
             continue
         for alias in aliases:
             norm_alias = _normalize_header(alias)
-            if norm_alias in normalized_to_actual:
-                mapping[canonical] = normalized_to_actual[norm_alias]
+            actual = normalized_to_actual.get(norm_alias)
+            if actual and actual not in used_cols:
+                mapping[canonical] = actual
+                used_cols.add(actual)
+                break
+
+    # Fuzzy substring pass for custom merchant headers not matched by exact alias
+    for canonical, include_terms, exclude_terms in FUZZY_HEADER_RULES:
+        if canonical in mapping:
+            continue
+        for norm_col, actual in normalized_to_actual.items():
+            if actual in used_cols:
+                continue
+            if any(ex in norm_col for ex in exclude_terms):
+                continue
+            if any(term in norm_col for term in include_terms):
+                mapping[canonical] = actual
+                used_cols.add(actual)
                 break
 
     return mapping
@@ -305,12 +450,12 @@ def _parse_flexible_date(value: str) -> date:
         serial = int(float(raw))
         return date(1899, 12, 30) + timedelta(days=serial)
 
-    # ISO date / timestamp prefix (2026-01-10, 2026-01-10T14:22:00Z, 2026-01-10 14:22:00 -0500)
+    # ISO date / timestamp prefix (2026-01-10, 2026-01-10T14:22:00Z, 2026-01-10 14:22:00 +0530)
     iso_match = re.match(r"^(\d{4}-\d{2}-\d{2})", raw)
     if iso_match:
         return date.fromisoformat(iso_match.group(1))
 
-    # Strip trailing timezone offset or AM/PM variations cleanly
+    # Strip trailing timezone offset cleanly
     cleaned = re.sub(r"\s+[+-]\d{2}:?\d{2}$", "", raw).strip()
     for fmt in (
         "%m/%d/%Y",
@@ -320,7 +465,14 @@ def _parse_flexible_date(value: str) -> date:
         "%m/%d/%y %H:%M",
         "%d/%m/%Y",
         "%d/%m/%Y %H:%M",
+        "%d/%m/%Y %H:%M:%S",
+        "%d/%m/%y",
         "%d-%m-%Y",
+        "%d-%m-%Y %H:%M",
+        "%d-%m-%Y %H:%M:%S",
+        "%d.%m.%Y",
+        "%d-%b-%Y",
+        "%d-%b-%y",
         "%Y/%m/%d",
         "%Y/%m/%d %H:%M:%S",
         "%b %d, %Y",
@@ -368,6 +520,19 @@ def _sniff_delimiter(sample: str) -> str:
         return ","
 
 
+CANCELLED_STATUSES = {
+    "refunded",
+    "voided",
+    "cancelled",
+    "canceled",
+    "failed",
+    "wc-refunded",
+    "wc-cancelled",
+    "wc-canceled",
+    "wc-failed",
+}
+
+
 def parse_orders_csv_text(
     csv_text: str,
     column_mapping: dict[str, str] | None = None,
@@ -386,6 +551,7 @@ def parse_orders_csv_text(
 
     fieldnames = [f for f in reader.fieldnames if f is not None]
     mapping = infer_column_mapping(fieldnames, column_mapping)
+    detected_platform = detect_csv_platform(fieldnames)
 
     required = {"order_id", "customer_id", "order_date", "price", "qty"}
     missing = required - set(mapping.keys())
@@ -402,33 +568,39 @@ def parse_orders_csv_text(
     excluded_non_merchandise_rows = 0
     non_merchandise_breakdown: dict[str, int] = defaultdict(int)
     subscription_rows_detected = 0
-    order_defaults: dict[str, dict[str, str]] = {}
+    order_defaults: dict[str, dict[str, Any]] = {}
 
     for raw in reader:
         get_val = lambda key: (raw.get(mapping[key]) or "").strip() if key in mapping else ""
-
-        status = get_val("status").lower()
-        cancelled_at = get_val("cancelled_at")
-        if cancelled_at or status in {"refunded", "voided", "cancelled", "canceled"}:
-            skipped_rows += 1
-            continue
-        is_returned = get_val("is_returned").lower() in {"1", "true", "yes", "y"}
 
         order_id = get_val("order_id")
         if not order_id:
             skipped_rows += 1
             continue
 
-        # Support Shopify-style multi-line orders where customer/date may be blank on row 2+
-        customer_id = get_val("customer_id")
-        raw_date = get_val("order_date")
-        if order_id in order_defaults:
-            customer_id = customer_id or order_defaults[order_id]["customer_id"]
-            raw_date = raw_date or order_defaults[order_id]["order_date"]
+        prev = order_defaults.get(order_id)
+        status = (get_val("status") or (prev["status"] if prev else "")).lower()
+        cancelled_at = get_val("cancelled_at") or (prev["cancelled_at"] if prev else "")
+        customer_id = get_val("customer_id") or (prev["customer_id"] if prev else "")
+        raw_date = get_val("order_date") or (prev["order_date"] if prev else "")
+        traffic_source = get_val("traffic_source") or (prev["traffic_source"] if prev else "")
+        customer_country = get_val("customer_country") or (prev["customer_country"] if prev else "")
+        order_tags = get_val("order_tags") or (prev["order_tags"] if prev else "")
+
         order_defaults[order_id] = {
             "customer_id": customer_id,
             "order_date": raw_date,
+            "status": status,
+            "cancelled_at": cancelled_at,
+            "traffic_source": traffic_source,
+            "customer_country": customer_country,
+            "order_tags": order_tags,
         }
+
+        if cancelled_at or status in CANCELLED_STATUSES:
+            skipped_rows += 1
+            continue
+        is_returned = get_val("is_returned").lower() in {"1", "true", "yes", "y"}
 
         if not customer_id:
             customer_id = f"GUEST-{order_id}"
@@ -462,7 +634,7 @@ def parse_orders_csv_text(
 
         is_subscription = _detect_subscription_row(
             get_val("is_subscription"),
-            get_val("order_tags"),
+            order_tags,
             product_name,
             sku,
         )
@@ -483,7 +655,15 @@ def parse_orders_csv_text(
             cost = round(price * DEFAULT_COST_RATIO, 2)
 
         raw_discount = get_val("discount_percent")
-        discount_pct = round(_parse_money(raw_discount, 0.0), 2) if raw_discount != "" else 0.0
+        raw_discount_amt = get_val("discount_amount")
+        if raw_discount != "":
+            discount_pct = round(_parse_money(raw_discount, 0.0), 2)
+        elif raw_discount_amt != "" and price > 0:
+            disc_amt = max(0.0, _parse_money(raw_discount_amt, 0.0))
+            line_gross = price * qty
+            discount_pct = round(min(100.0, (disc_amt / line_gross) * 100.0), 2) if line_gross > 0 else 0.0
+        else:
+            discount_pct = 0.0
         raw_rating = get_val("rating")
         rating = round(_parse_money(raw_rating, 0.0), 2) if raw_rating != "" else None
         raw_inv = get_val("inventory_qty")
@@ -503,11 +683,11 @@ def parse_orders_csv_text(
                 "qty": qty,
                 "is_returned": is_returned,
                 "is_subscription": is_subscription,
-                "traffic_source": get_val("traffic_source") or "Direct / Unknown",
+                "traffic_source": traffic_source or "Direct / Unknown",
                 "discount_percent": discount_pct,
                 "rating": rating,
                 "inventory_qty": inventory_qty,
-                "customer_country": get_val("customer_country") or "",
+                "customer_country": customer_country,
             }
         )
 
@@ -521,6 +701,7 @@ def parse_orders_csv_text(
             "non_merchandise_breakdown": dict(non_merchandise_breakdown),
             "subscription_rows_detected": subscription_rows_detected,
             "applied_mapping": mapping,
+            "detected_platform": detected_platform,
         }
     return rows
 

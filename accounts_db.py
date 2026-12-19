@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
+import secrets
 import sqlite3
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator
 
 logger = logging.getLogger("blutrix.accounts_db")
@@ -148,8 +150,18 @@ class AccountsDB:
                 created_at TEXT NOT NULL
             )
             """,
+            """
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                token_hash TEXT PRIMARY KEY,
+                email TEXT NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+                expires_at TEXT NOT NULL,
+                used_at TEXT,
+                created_at TEXT NOT NULL
+            )
+            """,
             "CREATE INDEX IF NOT EXISTS idx_memberships_store ON store_memberships(store_id)",
             "CREATE INDEX IF NOT EXISTS idx_audit_email ON audit_log(email)",
+            "CREATE INDEX IF NOT EXISTS idx_reset_tokens_email ON password_reset_tokens(email)",
         ]
         with self._cursor() as cur:
             for stmt in statements:
@@ -332,6 +344,63 @@ class AccountsDB:
                 (em, em),
             )
             return [r["store_id"] for r in self._fetchall(cur)]
+
+    # ── Password Reset Tokens ───────────────────────────────────────────────
+
+    @staticmethod
+    def _hash_reset_token(raw_token: str) -> str:
+        return hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest()
+
+    def create_password_reset_token(self, email: str, ttl_minutes: int = 30) -> str:
+        em = email.strip().lower()
+        now = datetime.now(timezone.utc)
+        expires_at = (now + timedelta(minutes=ttl_minutes)).isoformat()
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = self._hash_reset_token(raw_token)
+        with self._cursor() as cur:
+            cur.execute(
+                self._q("DELETE FROM password_reset_tokens WHERE email = %s AND used_at IS NULL"),
+                (em,),
+            )
+            cur.execute(
+                self._q(
+                    "INSERT INTO password_reset_tokens (token_hash, email, expires_at, used_at, created_at) "
+                    "VALUES (%s, %s, %s, NULL, %s)"
+                ),
+                (token_hash, em, expires_at, now.isoformat()),
+            )
+        return raw_token
+
+    def verify_password_reset_token(self, raw_token: str) -> str | None:
+        if not raw_token or not raw_token.strip():
+            return None
+        token_hash = self._hash_reset_token(raw_token)
+        with self._cursor() as cur:
+            cur.execute(
+                self._q(
+                    "SELECT email, expires_at, used_at FROM password_reset_tokens "
+                    "WHERE token_hash = %s"
+                ),
+                (token_hash,),
+            )
+            row = self._fetchone(cur)
+        if not row or row.get("used_at") is not None:
+            return None
+        try:
+            exp = datetime.fromisoformat(row["expires_at"])
+        except ValueError:
+            return None
+        if exp <= datetime.now(timezone.utc):
+            return None
+        return row["email"]
+
+    def mark_password_reset_token_used(self, raw_token: str) -> None:
+        token_hash = self._hash_reset_token(raw_token)
+        with self._cursor() as cur:
+            cur.execute(
+                self._q("UPDATE password_reset_tokens SET used_at = %s WHERE token_hash = %s"),
+                (_now_iso(), token_hash),
+            )
 
     # ── Audit Log ───────────────────────────────────────────────────────────
 
