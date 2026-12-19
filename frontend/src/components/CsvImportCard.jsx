@@ -2,15 +2,19 @@ import { useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileSpreadsheet,
   Loader2,
+  Sparkles,
   Upload,
 } from "lucide-react";
 import { loadSavedMapping, saveStoreMapping } from "../api/client";
 import {
   autoMapColumns,
   CANONICAL_FIELDS,
+  fillDownPreviewRows,
   getMissingRequiredFields,
   parseCsvPreview,
   PRESET_OPTIONS,
@@ -31,20 +35,24 @@ export default function CsvImportCard({
   const [fileName, setFileName] = useState("");
   const [csvText, setCsvText] = useState("");
   const [columnMapping, setColumnMapping] = useState({});
+  const [showMappingEditor, setShowMappingEditor] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState({ type: "", text: "" });
 
-  const preview = useMemo(() => parseCsvPreview(csvText, 4), [csvText]);
+  const preview = useMemo(() => parseCsvPreview(csvText, 5), [csvText]);
 
   const applyDetectedMapping = (text, nextPreset, storeName) => {
-    const parsed = parseCsvPreview(text, 4);
+    const parsed = parseCsvPreview(text, 5);
     if (!parsed) {
       setColumnMapping({});
+      setShowMappingEditor(false);
       return;
     }
     const saved = nextPreset === "auto" ? loadSavedMapping(storeName) : null;
-    setColumnMapping(autoMapColumns(parsed.headers, nextPreset, saved));
+    const mapped = autoMapColumns(parsed.headers, nextPreset, saved, parsed.rows);
+    setColumnMapping(mapped);
+    setShowMappingEditor(getMissingRequiredFields(mapped).length > 0);
   };
 
   const loadSelectedFile = async (file) => {
@@ -87,6 +95,16 @@ export default function CsvImportCard({
     return getMissingRequiredFields(columnMapping);
   }, [preview, columnMapping]);
 
+  const matchedCount = useMemo(
+    () => CANONICAL_FIELDS.filter((f) => Boolean(columnMapping[f.key])).length,
+    [columnMapping]
+  );
+
+  const previewRows = useMemo(
+    () => (preview ? fillDownPreviewRows(preview.rows, columnMapping) : []),
+    [preview, columnMapping]
+  );
+
   const readyToImport = Boolean(preview && preview.totalRows > 0 && missingRequired.length === 0);
 
   const handleIngest = async (event) => {
@@ -96,6 +114,7 @@ export default function CsvImportCard({
       return;
     }
     if (!readyToImport) {
+      setShowMappingEditor(true);
       setStatus({
         type: "error",
         text: `Match required columns before importing: ${missingRequired.join(", ")}`,
@@ -164,7 +183,7 @@ export default function CsvImportCard({
             Upload store orders (CSV or Excel)
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Upload an order export from Shopify, WooCommerce, or any spreadsheet. We'll match your columns automatically.
+            Drop an order export from Shopify, WooCommerce, or any spreadsheet. Columns are matched automatically.
           </p>
         </div>
         <button
@@ -269,7 +288,7 @@ export default function CsvImportCard({
               : "Click to choose a .csv or .xlsx file, or drag and drop it here"}
           </span>
           <span className="mt-1 text-xs text-muted">
-            Supports custom column names, currency symbols (₹499.00), and common date formats
+            Auto-maps Shopify, WooCommerce, and custom spreadsheets (₹/$ prices, multi-item orders, and common dates)
           </span>
           <input
             type="file"
@@ -297,55 +316,82 @@ export default function CsvImportCard({
         {preview && (
           <div className="space-y-4 rounded-xl border border-line bg-page p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                className={`flex items-center gap-2 text-xs font-semibold ${
-                  readyToImport ? "text-pine-dark" : "text-gold"
-                }`}
+              <div className="flex flex-wrap items-center gap-2">
+                {preview.detectedPlatform && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 text-xs font-semibold text-pine-dark">
+                    <Sparkles className="h-3 w-3" />
+                    Detected: {preview.detectedPlatform.label}
+                  </span>
+                )}
+                <span
+                  className={`flex items-center gap-1.5 text-xs font-semibold ${
+                    readyToImport ? "text-pine-dark" : "text-gold"
+                  }`}
+                >
+                  {readyToImport ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      {preview.totalRows} rows ready ({matchedCount} columns auto-matched)
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      Match required columns: {missingRequired.join(", ")}
+                    </>
+                  )}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowMappingEditor((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-pine hover:underline"
               >
-                {readyToImport ? (
+                {showMappingEditor ? (
                   <>
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    {preview.totalRows} rows detected — all required columns matched.
+                    Hide column mapping
+                    <ChevronUp className="h-3.5 w-3.5" />
                   </>
                 ) : (
                   <>
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    Match required columns: {missingRequired.join(", ")}
+                    Review / edit column mapping
+                    <ChevronDown className="h-3.5 w-3.5" />
                   </>
                 )}
+              </button>
+            </div>
+
+            {showMappingEditor && (
+              <div className="grid gap-2.5 rounded-xl border border-line bg-white p-3.5 sm:grid-cols-3">
+                {CANONICAL_FIELDS.map((field) => (
+                  <label key={field.key} className="block text-xs">
+                    <span className="font-semibold text-ink">
+                      {field.label}
+                      {field.required && <span className="text-gold"> *</span>}
+                    </span>
+                    <select
+                      value={columnMapping[field.key] || ""}
+                      onChange={(e) =>
+                        setColumnMapping((prev) => ({
+                          ...prev,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                      className="mt-1 block w-full rounded-lg border border-line bg-page px-2.5 py-1.5 text-xs font-medium text-ink"
+                    >
+                      <option value="">Not mapped</option>
+                      {preview.headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
               </div>
-              <span className="text-xs text-muted">Column mapping saved for future uploads</span>
-            </div>
+            )}
 
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              {CANONICAL_FIELDS.map((field) => (
-                <label key={field.key} className="block text-xs">
-                  <span className="font-semibold text-ink">
-                    {field.label}
-                    {field.required && <span className="text-gold"> *</span>}
-                  </span>
-                  <select
-                    value={columnMapping[field.key] || ""}
-                    onChange={(e) =>
-                      setColumnMapping((prev) => ({
-                        ...prev,
-                        [field.key]: e.target.value,
-                      }))
-                    }
-                    className="mt-1 block w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink"
-                  >
-                    <option value="">— Not mapped —</option>
-                    {preview.headers.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-
-            {preview.rows.length > 0 && (
+            {previewRows.length > 0 && (
               <div className="overflow-x-auto rounded-lg border border-line bg-white">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-line bg-page text-muted">
@@ -360,28 +406,31 @@ export default function CsvImportCard({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {preview.rows.map((row, idx) => (
+                    {previewRows.map((row, idx) => (
                       <tr key={idx}>
                         <td className="px-3 py-1.5 font-medium">
-                          {row[columnMapping.order_id] || "—"}
+                          {row[columnMapping.order_id] || "-"}
                         </td>
                         <td className="px-3 py-1.5 text-muted">
-                          {row[columnMapping.customer_id] || "—"}
+                          {row.__customer || "-"}
+                          {row.__customerInherited && (
+                            <span className="ml-1 text-[10px] text-pine">(same order)</span>
+                          )}
                         </td>
                         <td className="px-3 py-1.5 tabular-nums">
-                          {row[columnMapping.order_date] || "—"}
+                          {row.__date || "-"}
                         </td>
                         <td className="px-3 py-1.5 font-mono">
                           {row[columnMapping.sku] || "(auto)"}
                         </td>
                         <td className="px-3 py-1.5">
-                          {row[columnMapping.product_name] || row[columnMapping.sku] || "—"}
+                          {row[columnMapping.product_name] || row[columnMapping.sku] || "-"}
                         </td>
                         <td className="px-3 py-1.5 tabular-nums">
-                          {row[columnMapping.price] || "—"}
+                          {row[columnMapping.price] || "-"}
                         </td>
                         <td className="px-3 py-1.5 tabular-nums">
-                          {row[columnMapping.qty] || "—"}
+                          {row[columnMapping.qty] || "-"}
                         </td>
                       </tr>
                     ))}

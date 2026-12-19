@@ -24,10 +24,27 @@ const TABS = [
   { id: "account", label: "Account" },
 ];
 
+function readResetTokenFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = (params.get("reset_token") || "").trim();
+    if (token) {
+      params.delete("reset_token");
+      const next = params.toString();
+      const cleanPath = `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash || ""}`;
+      window.history.replaceState({}, "", cleanPath);
+    }
+    return token;
+  } catch {
+    return "";
+  }
+}
+
 export default function App() {
   const [urlInput, setUrlInput] = useState(ENV_API_URL || "http://127.0.0.1:8000");
   const [apiUrl, setApiUrl] = useState(cleanUrl(urlInput));
-  const [authToken, setAuthToken] = useState(loadAuthToken);
+  const [resetToken, setResetToken] = useState(readResetTokenFromUrl);
+  const [authToken, setAuthToken] = useState(() => (resetToken ? "" : loadAuthToken()));
   const [authUser, setAuthUser] = useState(null);
   const [authNotice, setAuthNotice] = useState("");
   const [storeId, setStoreId] = useState("");
@@ -188,7 +205,7 @@ export default function App() {
     setReloadKey((k) => k + 1);
   };
 
-  if (!authToken) {
+  if (!authToken || resetToken) {
     return (
       <AuthScreen
         apiUrl={apiUrl}
@@ -196,7 +213,10 @@ export default function App() {
         onUrlInputChange={setUrlInput}
         onApiUrlSave={(next) => setApiUrl(cleanUrl(next))}
         initialNotice={authNotice}
+        initialResetToken={resetToken}
+        onResetComplete={() => setResetToken("")}
         onLoggedIn={(token, user, stores) => {
+          setResetToken("");
           setAuthNotice("");
           saveAuthToken(token);
           setAuthToken(token);
